@@ -183,7 +183,6 @@ export function DiscoverMap({
       map.addControl(geolocate, "bottom-right");
       map.on("load", () => {
         if (disposed) return;
-        setFailed(false);
         syncMarkers();
         fitItems(map, itemsRef.current);
       });

@@ -37,7 +37,6 @@ export function BusinessMap({ items, selectedId, onSelect, height = 300 }: Busin
       instance = new gl.Map({ container: container.current, style: businessMapStyle, center: [35.24, 38.96], zoom: 5.2, attributionControl: { compact: true }, locale: { "NavigationControl.ZoomIn": "Yakınlaştır", "NavigationControl.ZoomOut": "Uzaklaştır", "AttributionControl.ToggleAttribution": "Harita atıfları", "Map.Title": "İşletme haritası" } }); map.current = instance;
       const current = instance;
       current.on("load", () => {
-        setFailed(false);
         current.addSource("businesses", { type: "geojson", data: businessFeatures(itemsRef.current), cluster: true, clusterRadius: 44, clusterMaxZoom: 13 });
         current.addLayer({ id: "business-clusters", type: "circle", source: "businesses", filter: ["has", "point_count"], paint: { "circle-color": "#6C4BF4", "circle-radius": 18, "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
         current.addLayer({ id: "business-pins", type: "circle", source: "businesses", filter: ["!", ["has", "point_count"]], paint: { "circle-color": "#6C4BF4", "circle-radius": 9, "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
