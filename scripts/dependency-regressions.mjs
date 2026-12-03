@@ -8,7 +8,6 @@ export function verifyDependencyMitigations() {
   const expoRequire = createRequire(mobileRequire.resolve("expo/package.json"));
   const cliRequire = createRequire(expoRequire.resolve("@expo/cli"));
   const forge = cliRequire("node-forge");
-  const forgeVersion = cliRequire("node-forge/package.json").version;
   const metroRequire = createRequire(expoRequire.resolve("@expo/metro-config"));
   const fileMapRequire = createRequire(metroRequire.resolve("metro-file-map"));
   const micromatchRequire = createRequire(fileMapRequire.resolve("micromatch"));
@@ -45,7 +44,7 @@ export function verifyDependencyMitigations() {
   let ast = { type: "text", value: "a" };
   for (let index = 0; index < 1000; index++) ast = { type: "root", nodes: [ast] };
   for (const method of ["compile", "expand", "stringify"]) assert.throws(() => braces[method](ast), /safe depth limit/);
-  return { "GHSA-86w9-cpqp-85rv": { package: "node-forge", version: forgeVersion }, "GHSA-vfj7-8cjw-p6xm": { package: "braces", version: bracesVersion } };
+  return { "GHSA-vfj7-8cjw-p6xm": { package: "braces", version: bracesVersion } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -368,6 +368,7 @@ export default function DiscoverPage({
                   }}
                   onClearSelection={() => setSelected(undefined)}
                   showSelectedCard={false}
+                  showFailureAtTop
                   testId="mobile-discover-map"
                 />
                 {loading && (

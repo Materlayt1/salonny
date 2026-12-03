@@ -24,8 +24,8 @@ export function BusinessReviews() {
     refreshing={reviews.isRefetching && !reviews.isFetchingNextPage} onRefresh={() => void reviews.refetch()}
     ListHeaderComponent={<View style={styles.header}><Text accessibilityRole="header" style={styles.title}>Değerlendirmeler</Text><Text style={styles.muted}>{context.data?.branch.name} · Doğrulanmış müşteri yorumları</Text>{reviews.isPending ? <LoadingState label="Değerlendirmeler yükleniyor..." /> : null}{reviews.isError ? <ErrorState onRetry={() => void reviews.refetch()} /> : null}</View>}
     renderItem={({ item }) => <View style={styles.card}><View style={styles.row}><Star color="#D89514" fill="#D89514" size={17} /><Text style={styles.rating}>{item.rating} / 5</Text><Text style={styles.status}>{statuses[item.moderation_status] ?? "İncelemede"}</Text></View><Text style={styles.comment}>{item.comment || "Yorum metni bırakılmadı."}</Text><Text style={styles.muted}>{formatDate(item.created_at)}</Text>{item.business_reply ? <View style={styles.reply}><Text style={styles.rating}>İşletme yanıtı</Text><Text style={styles.comment}>{item.business_reply}</Text></View> : null}</View>}
-    ListEmptyComponent={!reviews.isPending && !reviews.isError ? <EmptyState title="Henüz değerlendirme yok" detail="Bu şubeye bırakılan doğrulanmış yorumlar burada görünecek." /> : null}
-    ListFooterComponent={reviews.hasNextPage ? <AppButton label="Daha fazla değerlendirme" variant="secondary" busy={reviews.isFetchingNextPage} onPress={() => void reviews.fetchNextPage()} /> : null}
+    ListEmptyComponent={!reviews.isPending && !reviews.isError ? <EmptyState title="Henüz değerlendirme yok" detail="Bu şubeye bırakılan doğrulanmış yorumlar burada görünecek." /> : undefined}
+    ListFooterComponent={reviews.hasNextPage ? <AppButton label="Daha fazla değerlendirme" variant="secondary" busy={reviews.isFetchingNextPage} onPress={() => void reviews.fetchNextPage()} /> : undefined}
   />;
 }
 const styles = StyleSheet.create({

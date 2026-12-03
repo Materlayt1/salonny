@@ -16,9 +16,14 @@ for (const path of ["/business/unavailable-qa!", "/izmir/bornova/kuafor/unavaila
 }
 
 test("account deletion stays behind sign-in and rejects foreign-origin writes", async ({ page, request }) => {
+  const info = await page.goto("/account-deletion");
+  expect(info?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Salonny hesabını silme", exact: true })).toBeVisible();
+  await expect(page.locator('input[name="confirmed"]')).toHaveCount(0);
+
   // Configured proxy uses HTTP redirect; unconfigured clean CI may stream a
   // redirect meta tag with HTTP 200. Assert the actual browser destination.
-  await page.goto("/delete-account");
+  await page.getByRole("link", { name: "Hesap silme formuna git" }).click();
   await expect(page).toHaveURL(/\/auth\/login\?next=(?:%2F|\/)delete-account/);
   await expect(page.getByRole("heading", { name: "Tekrar hoş geldin", exact: true })).toBeVisible();
   await expect(page.locator('input[name="confirmed"]')).toHaveCount(0);

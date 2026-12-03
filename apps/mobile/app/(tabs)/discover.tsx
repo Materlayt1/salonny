@@ -92,12 +92,12 @@ function DiscoverContent({ params }: { params: { category?: string; q?: string; 
         </>}
         ListEmptyComponent={!directory.isLoading && !directory.isError && !businesses.length ? (
           <EmptyState icon="⌕" title="Sonuç bulunamadı" detail="Aramanı genişletebilir veya seçili filtrelerini temizleyebilirsin." action={<AppButton label="Filtreleri temizle" variant="secondary" onPress={resetFilters} />} />
-        ) : null}
+        ) : undefined}
         ListFooterComponent={directory.hasNextPage ? (
           <View style={styles.loadMore}>
             <AppButton label="Daha fazla göster" variant="secondary" busy={directory.isFetchingNextPage} onPress={() => void directory.fetchNextPage()} />
           </View>
-        ) : null}
+        ) : undefined}
       />
       {filtersOpen ? <BusinessFilterSheet value={filters} categories={categories.data?.categories ?? []} allowNearest={Boolean(location.position)} onApply={applyFilters} onClose={() => setFiltersOpen(false)} /> : null}
     </Screen>

@@ -27,7 +27,10 @@
     },
     "plugins": [
       "expo-router",
+      "expo-font",
       "expo-secure-store",
+      "expo-status-bar",
+      "expo-web-browser",
       "@maplibre/maplibre-react-native",
       ["expo-image-picker", { "photosPermission": "İşletme profilinde yayınlamak üzere yalnız seçtiğin fotoğrafı kullanırız.", "cameraPermission": false, "microphonePermission": false }],
       ["expo-location", { "locationWhenInUsePermission": "Yakınındaki işletmeleri sıralamak için yaklaşık konumunu kullanırız. Arka planda konum takibi yapılmaz.", "isIosBackgroundLocationEnabled": false, "isAndroidBackgroundLocationEnabled": false, "isAndroidForegroundServiceEnabled": false }],

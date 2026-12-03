@@ -15,6 +15,7 @@ import {
   Text,
   View,
   type NativeScrollEvent,
+  type ScrollViewInstance,
 } from "react-native";
 import { AppButton, ErrorState, LoadingState, Screen, SectionHeader } from "@/components/app-ui";
 import { GalleryViewer } from "@/components/gallery-viewer";
@@ -34,7 +35,7 @@ export default function BusinessDetailScreen() {
 
 function BusinessDetailContent({ slug }: { slug: string }) {
   const insets = useSafeAreaInsets();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const sections = useRef<Record<string, number>>({});
   const [activeTab, setActiveTab] = useState("services");
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);

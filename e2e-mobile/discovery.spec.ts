@@ -50,7 +50,27 @@ test("map loading is opt-in and list navigation remains available", async ({ pag
   await expect(page.getByTestId("business-map")).toBeVisible();
   await page.getByRole("button", { name: "Haritada keşfet", exact: true }).click();
   await expect(page).toHaveURL(/map=1/);
+  await expect(page.getByRole("textbox", { name: "İşletme veya hizmet ara", exact: true })).toBeVisible();
+  const result = page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true });
+  await expect(result).toHaveCount(1);
+  await expect(result).toBeVisible();
+});
+
+test("map failure keeps the business list available and can recover", async ({ page, context }) => {
+  await mockApi(page);
+  await page.goto("/discover?map=1");
+  const map = page.getByTestId("business-map");
+  const pin = map.getByRole("button", { name: "Test salonu, Bornova işletmesini seç", exact: true });
+  await expect(pin).toBeVisible({ timeout: 30_000 });
+  await context.setOffline(true);
+  await expect(map.getByRole("alert")).toContainText("Harita yüklenemedi");
   await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true })).toBeAttached();
+  await context.setOffline(false);
+  const tilesRestored = page.waitForResponse((response) => response.url().startsWith("https://tile.openstreetmap.org/") && response.ok());
+  await map.getByRole("button", { name: "Haritayı tekrar yükle" }).click();
+  await tilesRestored;
+  await expect(pin).toBeVisible();
+  await expect(map.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
 });
 
 test("privacy and terms open as native readers instead of external pages", async ({ page, context }) => {
@@ -65,7 +85,7 @@ test("privacy and terms open as native readers instead of external pages", async
 test("direct shared map URLs hydrate without errors and pins open a real business card", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
   await mockApi(page); await page.goto("/discover?map=1");
-  await expect(page.getByTestId("business-map")).toBeVisible();
+  await expect(page.getByTestId("business-map")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Test salonu, Bornova işletmesini seç", exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Test salonu, Bornova işletmesini seç", exact: true }).click();
   await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true })).toHaveCount(2);

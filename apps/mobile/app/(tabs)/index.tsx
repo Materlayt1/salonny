@@ -164,7 +164,7 @@ export default function HomeScreen() {
         {directory.isLoading ? <BusinessListSkeleton /> : null}
         {directory.isError ? <ErrorState onRetry={() => void directory.refetch()} /> : null}
         </>}
-        ListEmptyComponent={!directory.isLoading && !directory.isError ? <EmptyState title="Sonuç bulunamadı" detail="Aramanı genişletebilir veya filtreleri temizleyebilirsin." action={<AppButton label="Filtreleri temizle" variant="secondary" onPress={resetFilters} />} /> : null}
+        ListEmptyComponent={!directory.isLoading && !directory.isError ? <EmptyState title="Sonuç bulunamadı" detail="Aramanı genişletebilir veya filtreleri temizleyebilirsin." action={<AppButton label="Filtreleri temizle" variant="secondary" onPress={resetFilters} />} /> : undefined}
         ListFooterComponent={directory.hasNextPage ? (
           <View style={styles.loadMore}>
             <AppButton
@@ -174,7 +174,7 @@ export default function HomeScreen() {
               onPress={() => void directory.fetchNextPage()}
             />
           </View>
-        ) : businesses.length ? <Text style={styles.endText}>Tüm sonuçları gördün.</Text> : null}
+        ) : businesses.length ? <Text style={styles.endText}>Tüm sonuçları gördün.</Text> : undefined}
       />
       {filtersOpen ? <BusinessFilterSheet value={filters} categories={categories.data?.categories ?? []} allowNearest={Boolean(location.position)} onApply={applyFilters} onClose={() => setFiltersOpen(false)} /> : null}
     </Screen>

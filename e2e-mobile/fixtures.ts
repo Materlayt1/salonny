@@ -6,6 +6,11 @@ import { notificationKind } from "@salonny/contracts";
 export const userId = "10000000-0000-4000-8000-000000000001";
 export const appointmentId = "10000000-0000-4000-8000-000000000002";
 export const businessId = "10000000-0000-4000-8000-000000000003";
+export const mapTileResponse = {
+  contentType: "image/png",
+  headers: { "Access-Control-Allow-Origin": "*" },
+  body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWN49/YjAAWZAs3+hkt0AAAAAElFTkSuQmCC", "base64"),
+};
 export const business = {
   id: businessId, branchId: "10000000-0000-4000-8000-000000000004", slug: "test-salon", name: "Test salonu",
   category: "Kuaför", rating: 4.8, reviews: 12, distance: null, district: "Bornova", city: "İzmir", address: "Test adresi",
@@ -45,7 +50,7 @@ export async function mockApi(page: Page, options: { loginError?: boolean; offli
   let periods = [{ weekday: 0, startsAt: "09:00", endsAt: "18:00" }];
   const timeOff: Array<{ id: string; startsAt: string; endsAt: string; kind: string; note: string }> = [];
   // Controlled tests must not scrape community tile infrastructure.
-  await page.route("https://tile.openstreetmap.org/**", (route) => route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jNogAAAAASUVORK5CYII=", "base64") }));
+  await page.route("https://tile.openstreetmap.org/**", (route) => route.fulfill(mapTileResponse));
   await page.route("http://localhost:3001/api/**", async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;

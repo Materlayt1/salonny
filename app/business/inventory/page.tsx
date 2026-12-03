@@ -18,6 +18,7 @@ import {
   panelDirectoryPageSize,
   parsePanelDirectoryQuery,
 } from "@salonny/contracts";
+import Link from "next/link";
 
 type InventoryRow = {
   id: string;
@@ -61,9 +62,9 @@ export default async function InventoryPage({
     return (
       <p role="alert">
         Stok listesinin kapsamını, aramasını ve sayfasını kontrol et.{" "}
-        <a href={path} className="underline">
+        <Link href={path} className="underline">
           İlk sayfaya dön
-        </a>
+        </Link>
       </p>
     );
   }
@@ -101,12 +102,12 @@ export default async function InventoryPage({
       {searchForm}
       <p role="alert">
         Stok listesi alınamadı. Bu, boş bir liste değil.{" "}
-        <a
+        <Link
           href={panelDirectoryHref(path, query, query.offset)}
           className="underline"
         >
           Yeniden dene
-        </a>
+        </Link>
       </p>
     </section>
   );

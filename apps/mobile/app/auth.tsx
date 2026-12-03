@@ -8,8 +8,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
+  type ScrollViewInstance,
+  type TextInputInstance,
   type TextInputProps,
 } from "react-native";
 import { AppButton, LoadingState, Screen } from "@/components/app-ui";
@@ -34,10 +35,10 @@ export default function AuthScreen() {
   const [message, setMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<AuthFormErrors>({});
   const [legalDocument, setLegalDocument] = useState<LegalDocumentKey | null>(null);
-  const fullNameRef = useRef<TextInput>(null);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const fullNameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const clearFieldError = (field: AuthFormField) => {
     setFieldErrors((current) => ({ ...current, [field]: undefined }));

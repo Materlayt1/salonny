@@ -19,7 +19,7 @@ export default async function sitemap({ id }: { id: Promise<number | string> | n
     { path: "", frequency: "daily" as const, priority: 1 }, { path: "/kesfet", frequency: "daily" as const, priority: .9 },
     { path: "/business", frequency: "monthly" as const, priority: .7 }, { path: "/privacy", frequency: "yearly" as const, priority: .3 },
     { path: "/terms", frequency: "yearly" as const, priority: .3 }, { path: "/cookies", frequency: "yearly" as const, priority: .3 },
-    { path: "/kvkk", frequency: "yearly" as const, priority: .3 }, { path: "/delete-account", frequency: "yearly" as const, priority: .2 },
+    { path: "/kvkk", frequency: "yearly" as const, priority: .3 }, { path: "/account-deletion", frequency: "yearly" as const, priority: .2 },
   ].map((route) => ({ url: `${BRAND.siteUrl}${route.path}`, changeFrequency: route.frequency, priority: route.priority })) : [];
   const supabase = createPublicSupabaseClientOptional(); if (!supabase) return staticRoutes;
   const { data } = await supabase.from("businesses").select("slug,updated_at,business_categories(name_tr),business_locations(district,city)").eq("status", "published").order("updated_at", { ascending: false }).range(pageId * pageSize, pageId * pageSize + pageSize - 1).abortSignal(AbortSignal.timeout(1_500));

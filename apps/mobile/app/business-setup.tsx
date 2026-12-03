@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { router, useLocalSearchParams, useNavigation, type Href } from "expo-router";
-import { usePreventRemove } from "expo-router/react-navigation";
+import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Crypto from "expo-crypto";
@@ -18,6 +17,7 @@ function Field({ label, value, onChange, multiline = false, numeric = false, dis
 }
 export default function BusinessSetupScreen() {
   const { session, user, loading } = useAuth();
+  const router = useRouter();
   const params = useLocalSearchParams<{ businessId?: string; branchId?: string }>();
   if (loading) return <Screen><LoadingState label="Oturum hazırlanıyor..." /></Screen>;
   if (!session || !user) return <Screen><BrandHeader /><EmptyState title="İşletmeni Salonny'ye ekle" detail="İşletme kurulumu için kendi hesabınla giriş yap." action={<AppButton label="Giriş yap" onPress={() => router.push("/auth")} />} /></Screen>;
@@ -32,14 +32,15 @@ function SetupContent({ token, userId, scope }: { token: string; userId: string;
   return <SetupEditor key={`${query.data.business?.id ?? "new"}:${query.data.business?.branchId ?? ""}`} state={query.data} token={token} refreshing={query.isFetching} reload={async () => (await query.refetch()).data} setImageOffset={setImageOffset} step={step} setStep={setStep} />;
 }
 function SetupEditor({ state, token, refreshing, reload, setImageOffset, step, setStep }: { state: BusinessSetupState; token: string; refreshing: boolean; reload: () => Promise<BusinessSetupState | undefined>; setImageOffset: (value: number) => void; step: number; setStep: (value: number) => void }) {
-  const business = state.business; const queryClient = useQueryClient(); const navigation = useNavigation();
+  const business = state.business; const queryClient = useQueryClient(); const router = useRouter();
   const [name, setName] = useState(""); const [description, setDescription] = useState("");
   const [profileRevision, setProfileRevision] = useState(business?.revision ?? "");
   const [locationSnapshot, setLocationSnapshot] = useState(state.location);
   const [profile, setProfile] = useState(() => business?.profile ?? { name: "", description: "", phone: "", whatsappPhone: "", email: "", websiteUrl: "", categoryId: null as string | null });
   const [address, setAddress] = useState(() => ({ id: state.location?.id ?? Crypto.randomUUID(), addressLine: state.location?.addressLine ?? "", district: state.location?.district ?? "", city: state.location?.city ?? "", postalCode: state.location?.postalCode ?? "", latitude: state.location ? String(state.location.latitude) : "", longitude: state.location ? String(state.location.longitude) : "" }));
   const [image, setImage] = useState<{ id: string; uri: string; base64: string } | null>(null); const [processing, setProcessing] = useState(false); const [localError, setLocalError] = useState(""); const [message, setMessage] = useState("");
-  const alive = useRef(true); const allowLeave = useRef(false);
+  const alive = useRef(true);
+  const [discarding, setDiscarding] = useState(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const selectedScope = { businessId: business?.id, branchId: business?.branchId };
   const mutation = useMutation({
@@ -48,8 +49,7 @@ function SetupEditor({ state, token, refreshing, reload, setImageOffset, step, s
       if (!alive.current) return;
       if (values.action === "start") {
         if (!result.businessId || !result.branchId) { setLocalError("İşletme sonucu doğrulanamadı. Yeniden yükle."); return; }
-        allowLeave.current = true;
-        router.replace(`/business-setup?${new URLSearchParams({ businessId: result.businessId, branchId: result.branchId })}` as Href);
+        router.setParams({ businessId: result.businessId, branchId: result.branchId });
         await queryClient.invalidateQueries({ queryKey: ["session-summary"] }); return;
       }
       if (values.action === "submit") { setMessage(result.submitted ? result.status === "published" ? "İşletmen zaten yayında; yayın durumu değişmedi." : "İşletmen incelemeye gönderildi. Otomatik yayınlanmaz." : `Eksik adımlar: ${(result.missing ?? []).join(", ")}`); }
@@ -64,10 +64,19 @@ function SetupEditor({ state, token, refreshing, reload, setImageOffset, step, s
   });
   const busy = mutation.isPending || processing || refreshing;
   const dirty = business ? JSON.stringify(profile) !== JSON.stringify(business.profile) || Boolean(image) || (state.location ? ["addressLine", "district", "city", "postalCode"].some((key) => address[key as keyof typeof address] !== state.location![key as "addressLine"]) || Number(address.latitude.replace(",", ".")) !== state.location.latitude || Number(address.longitude.replace(",", ".")) !== state.location.longitude : Object.entries(address).some(([key, value]) => key !== "id" && Boolean(value))) : Boolean(name || description);
-  usePreventRemove(dirty || busy, ({ data }) => {
-    if (allowLeave.current) { navigation.dispatch(data.action); return; }
+  usePreventRemove(!discarding && (dirty || busy), ({ repeat }) => {
     if (busy) return;
-    Alert.alert("Kaydedilmemiş değişiklikler", "Yerel taslağı bırakıp bu ekrandan çıkmak istiyor musun?", [{ text: "Kal", style: "cancel" }, { text: "Taslağı bırak", style: "destructive", onPress: () => { allowLeave.current = true; navigation.dispatch(data.action); } }]);
+    Alert.alert("Kaydedilmemiş değişiklikler", "Yerel taslağı bırakıp bu ekrandan çıkmak istiyor musun?", [
+      { text: "Kal", style: "cancel" },
+      {
+        text: "Taslağı bırak",
+        style: "destructive",
+        onPress: () => {
+          setDiscarding(true);
+          repeat();
+        },
+      },
+    ]);
   });
   const save = (values: BusinessSetupInput) => { if (busy) return; setLocalError(""); setMessage(""); mutation.mutate(values); };
   const reloadDraft = async () => {
@@ -119,7 +128,7 @@ function SetupEditor({ state, token, refreshing, reload, setImageOffset, step, s
       </View> : null}
 {step === 1 ? <View style={styles.card}><Text style={styles.label}>Şube konumu</Text><Text style={styles.note}>Haritada işletmenin giriş noktasını seç. Konum otomatik alınmaz; kaydetmeden değiştirilmez.</Text><SetupLocationPicker point={point} onChange={(value) => { if (!busy) setAddress({ ...address, latitude: String(value.latitude), longitude: String(value.longitude) }); }} />{(["addressLine", "district", "city", "postalCode", "latitude", "longitude"] as const).map((key) => <Field key={key} label={{ addressLine: "Açık adres", district: "İlçe", city: "İl", postalCode: "Posta kodu", latitude: "Enlem", longitude: "Boylam" }[key]} value={address[key]} onChange={(value) => setAddress({ ...address, [key]: value })} disabled={busy} numeric={key === "latitude" || key === "longitude"} />)}<AppButton label="Konumu kaydet" busy={busy} onPress={() => { if (!point) { setLocalError("Geçerli enlem ve boylam seç."); return; } save({ action: "location", location: { ...address, latitude: Number(point.latitude.toFixed(6)), longitude: Number(point.longitude.toFixed(6)) }, expected: locationSnapshot }); }} /></View> : null}
 {step === 2 ? <View style={styles.card}><Text style={styles.label}>Kapak ve galeri · {state.totalImages} / 50 görsel</Text><Text style={styles.note}>Seçtiğin görsel işletme profilinde herkese açık olur. Konum/EXIF bilgileri sunucuda kaldırılır; fotoğrafın kendisindeki özel bilgileri ayrıca kontrol et.</Text><AppButton label="Fotoğraf seç" variant="secondary" disabled={busy || state.totalImages >= 50} onPress={() => void chooseImage()} />{processing ? <LoadingState label="Fotoğraf hazırlanıyor..." /> : null}{image ? <View style={styles.photo}><Image source={{ uri: image.uri }} style={styles.preview} alt="Yayınlanmadan önce seçilen fotoğraf" accessibilityLabel="Yayınlanmadan önce seçilen fotoğraf" /><AppButton label="Seçtiğim görseli yayınla" busy={busy} onPress={() => save({ action: "image", id: image.id, base64: image.base64, altText: `${business.profile.name} işletme görseli`.slice(0, 160) })} /><AppButton label="Seçimi kaldır" variant="ghost" disabled={busy} onPress={() => setImage(null)} /></View> : null}{state.images.map((item) => <View key={item.id} style={styles.photo}><Image source={{ uri: item.url }} style={styles.preview} alt={item.altText} accessibilityLabel={item.altText} /><Text style={styles.note}>{item.kind === "cover" ? "Kapak görseli" : item.kind === "logo" ? "Logo" : "Galeri"}</Text>{item.kind !== "cover" ? <AppButton label="Kapak olarak seç" variant="secondary" disabled={busy} onPress={() => save({ action: "cover", id: item.id, expectedCoverIds: state.coverIds })} /> : null}</View>)}<View style={styles.wrap}>{state.imageOffset > 0 ? <AppButton label="Önceki fotoğraflar" variant="ghost" disabled={busy || dirty} onPress={() => setImageOffset(state.imageOffset - 25)} /> : null}{state.hasMoreImages ? <AppButton label="Sonraki fotoğraflar" variant="ghost" disabled={busy || dirty} onPress={() => setImageOffset(state.imageOffset + 25)} /> : null}</View></View> : null}
-      {step === 3 ? <View style={styles.card}><Text style={styles.label}>Eksiksiz profil kontrolü</Text>{[["Kategori", Boolean(business.profile.categoryId)], ["Şube konumu", Boolean(state.location)], ["Telefon", Boolean(business.profile.phone)], ["Fotoğraflar", state.totalImages > 0], ["Açık çalışma günü", state.readiness.openDays > 0], ["Aktif hizmet", state.readiness.activeServices > 0], ["Aktif uzman", state.readiness.activeEmployees > 0], ["Randevu ayarları", state.readiness.settingsPresent]].map(([label, done]) => <Text key={String(label)} style={styles.note}>{done ? "✓" : "○"} {String(label)}</Text>)}<Text style={styles.note}>Hizmet, uzman, saat ve ayarları mevcut native işletme panelinden tamamla. İncelemeye gönderme, yayına alma değildir; sunucu son kez eksikleri kontrol eder.</Text><AppButton label="Native işletme panelini aç" variant="secondary" disabled={busy || dirty} onPress={() => { allowLeave.current = true; router.push({ pathname: "/manage/[section]", params: { section: "settings", businessId: business.id, branchId: business.branchId } }); }} /><AppButton label="İncelemeye gönder" busy={busy} disabled={business.role !== "OWNER" || dirty} onPress={() => Alert.alert("İncelemeye gönder", "İşletme profilin eksiksizse inceleme beklemeye alınacak; otomatik yayın yapılmaz.", [{ text: "Vazgeç", style: "cancel" }, { text: "Gönder", onPress: () => save({ action: "submit" }) }])} />{dirty ? <Text style={styles.note}>Önce değişiklikleri ilgili adımda kaydet veya taslağı bırak.</Text> : null}</View> : null}
+      {step === 3 ? <View style={styles.card}><Text style={styles.label}>Eksiksiz profil kontrolü</Text>{[["Kategori", Boolean(business.profile.categoryId)], ["Şube konumu", Boolean(state.location)], ["Telefon", Boolean(business.profile.phone)], ["Fotoğraflar", state.totalImages > 0], ["Açık çalışma günü", state.readiness.openDays > 0], ["Aktif hizmet", state.readiness.activeServices > 0], ["Aktif uzman", state.readiness.activeEmployees > 0], ["Randevu ayarları", state.readiness.settingsPresent]].map(([label, done]) => <Text key={String(label)} style={styles.note}>{done ? "✓" : "○"} {String(label)}</Text>)}<Text style={styles.note}>Hizmet, uzman, saat ve ayarları mevcut native işletme panelinden tamamla. İncelemeye gönderme, yayına alma değildir; sunucu son kez eksikleri kontrol eder.</Text><AppButton label="Native işletme panelini aç" variant="secondary" disabled={busy || dirty} onPress={() => { router.push({ pathname: "/manage/[section]", params: { section: "settings", businessId: business.id, branchId: business.branchId } }); }} /><AppButton label="İncelemeye gönder" busy={busy} disabled={business.role !== "OWNER" || dirty} onPress={() => Alert.alert("İncelemeye gönder", "İşletme profilin eksiksizse inceleme beklemeye alınacak; otomatik yayın yapılmaz.", [{ text: "Vazgeç", style: "cancel" }, { text: "Gönder", onPress: () => save({ action: "submit" }) }])} />{dirty ? <Text style={styles.note}>Önce değişiklikleri ilgili adımda kaydet veya taslağı bırak.</Text> : null}</View> : null}
     </>}
     {dirty ? <Text style={styles.note}>Kaydedilmemiş değişikliklerin var. Fotoğraf sayfasını değiştirmeden veya panele geçmeden önce ilgili adımda kaydet.</Text> : null}
     {business ? <AppButton label="Güncel kurulum kaydını yükle" variant="secondary" disabled={busy} onPress={() => dirty ? Alert.alert("Güncel kaydı yükle", "Kaydedilmemiş profil, konum ve fotoğraf seçimlerini bırakıp sunucudaki güncel kaydı yüklemek istiyor musun?", [{ text: "Vazgeç", style: "cancel" }, { text: "Yükle", onPress: () => void reloadDraft() }]) : void reloadDraft()} /> : null}

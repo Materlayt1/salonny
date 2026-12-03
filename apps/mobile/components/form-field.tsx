@@ -1,5 +1,5 @@
 import { forwardRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle } from "react-native";
+import { StyleSheet, Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle } from "react-native";
 import { theme } from "@/constants/theme";
 import { phoneInput } from "@salonny/contracts/input-validation";
 
@@ -11,7 +11,7 @@ export type FormFieldProps = TextInputProps & {
 };
 
 /** Persistent labels and visible focus work on both native and web inputs. */
-export const FormField = forwardRef<TextInput, FormFieldProps>(function FormField({
+export const FormField = forwardRef<TextInputInstance, FormFieldProps>(function FormField({
   label, error, hint, inputStyle, style, accessibilityLabel, accessibilityHint,
   onFocus, onBlur, onChangeText, placeholderTextColor, ...inputProps
 }, ref) {

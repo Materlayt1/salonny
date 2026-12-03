@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { business } from "../e2e-mobile/fixtures";
+import { business, mapTileResponse } from "../e2e-mobile/fixtures";
 const izmir = { ...business, name: "İzmir kontrol salonu", image: "/brand/salonny-mark.png" };
 const istanbul = { ...business, id: "10000000-0000-4000-8000-000000000099", slug: "istanbul-kontrol", name: "İstanbul kontrol salonu", city: "İstanbul", district: "Kadıköy", lat: 41.01, lng: 28.98, image: "/brand/salonny-mark.png" };
 function cityTrigger(page: import("@playwright/test").Page) { return page.getByRole("button", { name: /^Şehir seçimi:/ }).filter({ visible: true }).first(); }
@@ -59,6 +59,24 @@ test("area request failure does not leave stale other-city cards", async ({ page
   await chooseCity(page, "İzmir");
   await expect(page.getByRole("alert").filter({ hasText: "Bölgedeki işletmeler alınamadı" })).toBeVisible();
   await expect(page.getByTestId("home-business-directory").getByRole("article")).toHaveCount(0);
+});
+
+test("map failure keeps discovery results usable and retries cleanly", async ({ page }) => {
+  await mockDirectory(page);
+  await page.unroute("https://tile.openstreetmap.org/**");
+  let failTiles = true;
+  await page.route("https://tile.openstreetmap.org/**", (route) => failTiles
+    ? route.abort("failed")
+    : route.fulfill(mapTileResponse));
+  await page.goto("/kesfet");
+  const map = page.getByTestId(test.info().project.name === "mobile" ? "mobile-discover-map" : "desktop-discover-map");
+  await expect(map.getByRole("alert")).toContainText("Harita yüklenemedi");
+  await expect(page.getByRole("heading", { name: izmir.name, exact: true }).filter({ visible: true }).first()).toBeVisible();
+  failTiles = false;
+  const tilesRestored = page.waitForResponse((response) => response.url().startsWith("https://tile.openstreetmap.org/") && response.ok());
+  await map.getByRole("button", { name: "Haritayı tekrar yükle" }).click();
+  await tilesRestored;
+  await expect(map.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
 });
 
 test("desktop header city opens region summary before choosing and restores focus on Escape", async ({ page }) => {

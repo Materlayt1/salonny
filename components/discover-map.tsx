@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MapPin, Star, X } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { AlertTriangle, ArrowRight, MapPin, RotateCcw, Star, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import { isValidCoordinate } from "@/lib/geo";
 import { createSalonnyMapStyle } from "@/lib/map-theme";
@@ -50,6 +50,7 @@ export function DiscoverMap({
   onSelect,
   onClearSelection,
   showSelectedCard = false,
+  showFailureAtTop = false,
   testId = "discover-map",
 }: {
   items: Business[];
@@ -57,6 +58,7 @@ export function DiscoverMap({
   onSelect: (business: Business) => void;
   onClearSelection?: () => void;
   showSelectedCard?: boolean;
+  showFailureAtTop?: boolean;
   testId?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -66,10 +68,18 @@ export function DiscoverMap({
   const itemsRef = useRef(items);
   const selectedRef = useRef(selected);
   const onSelectRef = useRef(onSelect);
+  const [failed, setFailed] = useState(false);
+  const [mapAttempt, setMapAttempt] = useState(0);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
+
+  useEffect(() => {
+    const handleOffline = () => setFailed(true);
+    window.addEventListener("offline", handleOffline);
+    return () => window.removeEventListener("offline", handleOffline);
+  }, []);
 
   const syncMarkers = useCallback(() => {
     const map = mapRef.current;
@@ -135,16 +145,22 @@ export function DiscoverMap({
     const markers = markersRef.current;
     void import("maplibre-gl").then((maplibregl) => {
       if (disposed || !containerRef.current) return;
-      const map = new maplibregl.Map({
-        container: containerRef.current,
-        center: TURKEY_CENTER,
-        zoom: 5.2,
-        attributionControl: false,
-        style: createSalonnyMapStyle(),
-        dragRotate: false,
-        pitchWithRotate: false,
-        maxPitch: 0,
-      });
+      let map: MapLibreMap;
+      try {
+        map = new maplibregl.Map({
+          container: containerRef.current,
+          center: TURKEY_CENTER,
+          zoom: 5.2,
+          attributionControl: false,
+          style: createSalonnyMapStyle(),
+          dragRotate: false,
+          pitchWithRotate: false,
+          maxPitch: 0,
+        });
+      } catch {
+        setFailed(true);
+        return;
+      }
       mapRef.current = map;
       maplibreRef.current = maplibregl;
       map.addControl(
@@ -167,9 +183,15 @@ export function DiscoverMap({
       map.addControl(geolocate, "bottom-right");
       map.on("load", () => {
         if (disposed) return;
+        setFailed(false);
         syncMarkers();
         fitItems(map, itemsRef.current);
       });
+      map.on("error", () => {
+        if (!disposed) setFailed(true);
+      });
+    }).catch(() => {
+      if (!disposed) setFailed(true);
     });
     return () => {
       disposed = true;
@@ -179,7 +201,7 @@ export function DiscoverMap({
       mapRef.current = null;
       maplibreRef.current = null;
     };
-  }, [syncMarkers]);
+  }, [mapAttempt, syncMarkers]);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -229,6 +251,32 @@ export function DiscoverMap({
           : "Harita konumu bekleniyor"}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#6C4BF4]/[.05] to-transparent" />
+      {failed && (
+        <div
+          role="alert"
+          className={`absolute inset-x-3 z-30 rounded-2xl border border-[#E1DAFB] bg-white/95 p-3 shadow-[0_16px_42px_rgba(37,22,104,.2)] backdrop-blur-xl sm:inset-x-auto sm:left-4 sm:w-[330px] ${showFailureAtTop ? "top-14" : "bottom-3"}`}
+        >
+          <div className="flex items-start gap-3">
+            <span className="hidden h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F0ECFF] text-[#5B3BE7] sm:grid">
+              <AlertTriangle aria-hidden className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <strong className="block text-xs text-[#262131]">Harita yüklenemedi</strong>
+              <p className="mt-1 text-[11px] leading-4 text-[#686872]">
+                İşletme listesi kullanılabilir. Bağlantını kontrol edip yeniden deneyebilirsin.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setFailed(false); setMapAttempt((value) => value + 1); }}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#5B3BE7] px-3 text-[11px] font-semibold text-white"
+              aria-label="Haritayı tekrar yükle"
+            >
+              <RotateCcw aria-hidden className="h-3.5 w-3.5" /> Tekrar dene
+            </button>
+          </div>
+        </div>
+      )}
       {showSelectedCard && selectedOnMap && (
         <article
           data-testid="map-business-card"
