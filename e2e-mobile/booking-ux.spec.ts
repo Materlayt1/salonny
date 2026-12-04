@@ -41,7 +41,8 @@ test("a directory card opens times before login and restores the chosen time aft
   await page.getByRole("button", { name: "Giriş yap", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/booking/${business.slug}`));
   await expect(page.getByRole("button", { name: "Bilgileri kontrol et" })).toBeEnabled();
-  expect(availabilityRequests).toEqual([availabilityRequests[0], availabilityRequests[0]]);
+  expect(availabilityRequests).toHaveLength(2);
+  expect(availabilityRequests[1]).toBe(availabilityRequests[0]);
   await page.getByRole("button", { name: "Bilgileri kontrol et" }).click();
   await expect(page.getByLabel("Telefon", { exact: true })).toHaveValue("05555555555");
   expect(writes.filter((write) => write.path === "/api/bookings")).toHaveLength(0);

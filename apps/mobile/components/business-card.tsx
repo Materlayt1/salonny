@@ -14,7 +14,8 @@ export function BusinessCard({ business, compact = false }: { business: Business
   const queryClient = useQueryClient();
   const summary = useQuery({ queryKey: ["session-summary", user?.id], queryFn: ({ signal }) => getSessionSummary(session!.access_token, signal), enabled: Boolean(session) });
   const favorite = Boolean(summary.data?.authenticated && summary.data.favoriteBusinessIds.includes(business.id));
-  const bookable = Boolean(business.branchId && business.services.length && business.employees.length);
+  // Directory responses omit employees. The booking screen checks the full business details.
+  const canViewAvailability = Boolean(business.branchId && business.services.length);
   const mutation = useMutation({ mutationFn: () => setFavorite(business.id, !favorite, session!.access_token), onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["session-summary"] }), queryClient.invalidateQueries({ queryKey: ["favorites"] })]); }, onError: (error) => Alert.alert("Kaydedilemedi", error.message) });
   return (
     <View style={[styles.card, compact && { width: Math.min(width * 0.86, 390) }]}>
@@ -39,7 +40,7 @@ export function BusinessCard({ business, compact = false }: { business: Business
       </View>
     </Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel={favorite ? `${business.name} favorilerden çıkar` : `${business.name} favorilere ekle`} disabled={mutation.isPending} onPress={() => { if (!session) router.push("/auth"); else mutation.mutate(); }} style={styles.favorite}><View style={styles.favoriteBadge}><Heart size={17} color={favorite ? theme.colors.primary : "#3B3447"} fill={favorite ? theme.colors.primary : "transparent"} /></View></Pressable>
-    {bookable ? <View style={styles.footer}>
+    {canViewAvailability ? <View style={styles.footer}>
       {business.startingPrice > 0 ? <Text style={styles.price}>{business.startingPrice.toLocaleString("tr-TR")} ₺+</Text> : null}
       <Pressable accessibilityRole="button" accessibilityLabel={`${business.name} uygun saatlerini gör`} onPress={() => router.push({ pathname: "/booking/[slug]", params: { slug: business.slug, ...(business.services.length === 1 ? { service: business.services[0].id } : {}) } })} style={({ pressed }) => [styles.availability, pressed && styles.pressed]}>
         <Clock3 size={14} color={theme.colors.primaryDark} /><Text style={styles.availabilityText}>{business.nextAvailable}</Text><ChevronRight size={14} color={theme.colors.primaryDark} />

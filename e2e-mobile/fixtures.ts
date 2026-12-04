@@ -123,7 +123,11 @@ export async function mockApi(page: Page, options: { loginError?: boolean; offli
     if (path === "/api/categories") return respond({ categories: [{ id: "kuafor", name: "Kuaför", icon: "scissors", color: "#EEEAFE" }] });
     if (path === "/api/home-highlights") return respond({ services: [{ name: "Saç kesimi", price: 400 }], reviews: [{ id: appointmentId, rating: 5, comment: "Test değerlendirmesi", createdAt: new Date().toISOString(), businessName: business.name, businessSlug: business.slug }] });
     if (path.startsWith("/api/legal/")) return respond({ title: path.endsWith("terms") ? "Kullanım Koşulları" : path.endsWith("kvkk") ? "KVKK Aydınlatma Metni" : "Gizlilik Politikası", updated: "18 Ağustos 2026", sections: [{ title: "Platformun rolü", paragraphs: ["Test hukuki metin içeriği."] }] });
-    if (path === "/api/businesses") { if (options.delayedDirectory) await new Promise((resolve) => setTimeout(resolve, 800)); return respond({ businesses: options.emptyDirectory && new URL(req.url()).searchParams.get("city") ? [] : [business], hasMore: false, total: options.emptyDirectory && new URL(req.url()).searchParams.get("city") ? 0 : 1 }); }
+    if (path === "/api/businesses") {
+      if (options.delayedDirectory) await new Promise((resolve) => setTimeout(resolve, 800));
+      const businesses = options.emptyDirectory && new URL(req.url()).searchParams.get("city") ? [] : [{ ...business, employees: [] }];
+      return respond({ businesses, hasMore: false, total: businesses.length });
+    }
     if (path === `/api/businesses/${business.slug}`) return respond({ business: options.gallery ? { ...detailBusiness, gallery: [business.image, "http://localhost:3001/recovered/gogo-varol.webp"], reviewItems: [{ id: appointmentId, rating: 5, comment: "Kontrollü test değerlendirmesi", businessReply: "", createdAt: "2026-10-01T09:00:00Z" }] } : detailBusiness });
     if (path === "/api/session-summary") return respond({ authenticated: true, displayName: "Test Müşteri", city: "İzmir", hasBusiness: options.businessAccount ?? false, isAdmin: false, unreadCount: 1, favoriteBusinessIds: [] });
     if (path === "/api/booking-policy") return respond({ businessId: new URL(req.url()).searchParams.get("businessId"), allowed: true });
