@@ -3,13 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import {
   RefreshControl,
   FlatList,
-  ScrollView,
   StyleSheet,
   Text,
   Pressable,
   View,
 } from "react-native";
-import { AppButton, BrandHeader, Chip, EmptyState, ErrorState, Screen } from "@/components/app-ui";
+import { AppButton, BrandHeader, Chip, EmptyState, ErrorState, LoadingState, Screen } from "@/components/app-ui";
 import { BusinessCard } from "@/components/business-card";
 import { theme } from "@/constants/theme";
 import { useBusinessDirectory, useCategories } from "@/hooks/use-marketplace";
@@ -30,12 +29,15 @@ export default function DiscoverScreen() {
   // Expo's static HTML has no URL query params. Match it on first hydration.
   const hydrated = useHydrated();
   const hydratedParams = hydrated ? params : {};
-  return <DiscoverContent key={JSON.stringify(hydratedParams)} params={hydratedParams} />;
+  const { map, ...filters } = hydratedParams;
+  return <DiscoverContent key={JSON.stringify(filters)} params={filters} mapMode={map} />;
 }
-function DiscoverContent({ params }: { params: { category?: string; q?: string; city?: string; open?: string; sort?: string; nearby?: string; map?: string } }) {
+function DiscoverContent({ params, mapMode }: { params: { category?: string; q?: string; city?: string; open?: string; sort?: string; nearby?: string }; mapMode?: string }) {
   const ready = useHydrated();
   const location = useLocation();
-  const [mapVisible, setMapVisible] = useState(params.map === "1");
+  const mapVisible = mapMode
+    ? mapMode === "1"
+    : !(params.q || params.category || params.open || params.sort || params.nearby);
   const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState(params.q ?? "");
   const browse = useBrowseArea();
@@ -65,6 +67,11 @@ function DiscoverContent({ params }: { params: { category?: string; q?: string; 
       <BrandHeader />
       <BrowseAreaSelector />
       <DirectorySearch ready={ready} value={query} onChange={setQuery} onFilters={() => setFiltersOpen(true)} count={filterCount(filters)} />
+      <View style={styles.viewControls}>
+        <Chip label="Liste" selected={!mapVisible} onPress={() => router.setParams({ map: "0" })} />
+        <Chip label="Harita" selected={mapVisible} onPress={() => router.setParams({ map: "1" })} />
+        {location.position ? <Chip label="Konumu kapat" onPress={() => { location.clearPosition(); if (sort === "nearest") setSort("recommended"); }} /> : <Chip label="Yakınımdakiler" onPress={() => router.push({ pathname: "/discover", params: { nearby: "1" } })} />}
+      </View>
       {filterCount(filters) ? <View style={styles.activeFilters}><Text style={styles.activeSummary} numberOfLines={2}>{filterSummary(filters, categories.data?.categories ?? [])}</Text><Pressable accessibilityRole="button" onPress={resetFilters} style={styles.reset}><Text style={styles.resetText}>Temizle</Text></Pressable></View> : null}
       <FlatList
         data={businesses} keyExtractor={(item) => item.id}
@@ -74,14 +81,17 @@ function DiscoverContent({ params }: { params: { category?: string; q?: string; 
         refreshControl={<RefreshControl refreshing={directory.isRefetching} onRefresh={() => void directory.refetch()} tintColor={theme.colors.primary} />}
         contentContainerStyle={styles.content}
         ListHeaderComponent={<>
-        <View style={styles.intro}>
+        {!mapVisible ? <View style={styles.intro}>
           <Text style={styles.title}>Keşfet</Text>
           <Text style={styles.subtitle}>Binlerce işletme arasından sana uygun olanı bul.</Text>
-        </View>
+        </View> : null}
         {(params.nearby === "1" || sort === "nearest") && !location.position ? <View style={styles.location}><Text style={styles.subtitle}>Yakınlık sıralaması için konumunu paylaşabilir veya şehir seçebilirsin.</Text><LocationAction onGranted={() => setSort("nearest")} /></View> : null}
         {location.error ? <Text accessibilityRole="alert" style={styles.locationError}>{location.error}</Text> : null}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}><Chip label="Liste" selected={!mapVisible} onPress={() => setMapVisible(false)} /><Chip label="Harita" selected={mapVisible} onPress={() => setMapVisible(true)} />{location.position ? <Chip label="Konumu kapat" onPress={() => { location.clearPosition(); if (sort === "nearest") setSort("recommended"); }} /> : <Chip label="Yakınımdakiler" onPress={() => router.push({ pathname: "/discover", params: { nearby: "1" } })} />}</ScrollView>
-        {mapVisible ? <View style={styles.map}><BusinessMap items={businesses} selectedId={selectedId} onSelect={(business) => setSelectedId(business.id)} height={320} /><Text style={styles.mapNote}>Harita, yüklenen {businesses.length} işletmeyi gösterir. Diğer sonuçlar için aşağıdaki sayfaları yükle.</Text>{selected ? <BusinessCard business={selected} compact /> : null}</View> : null}
+        {mapVisible ? <View style={styles.map}>
+          {directory.isPending ? <View style={styles.mapLoading}><LoadingState label="Harita hazırlanıyor…" /></View> : <BusinessMap items={businesses} selectedId={selectedId} onSelect={(business) => setSelectedId(business.id)} height={320} />}
+          {selected ? <BusinessCard business={selected} compact /> : null}
+          {directory.hasNextPage ? <Text style={styles.mapNote}>Harita yüklenen işletmeleri gösterir. Diğer sonuçlar için listeyi aşağı kaydır.</Text> : null}
+        </View> : null}
 
         <View style={styles.resultHeader}>
           <Text style={styles.resultTitle}>İşletmeler</Text>
@@ -113,12 +123,13 @@ const styles = StyleSheet.create({
   searchGroup: { flexDirection: "row", gap: 9, paddingHorizontal: 20 },
   input: { backgroundColor: "#fff", borderColor: theme.colors.border, borderRadius: theme.radius.md, borderWidth: 1, color: theme.colors.text, flex: 1, paddingHorizontal: 15, paddingVertical: 14 },
   cityInput: { backgroundColor: "#fff", borderColor: theme.colors.border, borderRadius: theme.radius.md, borderWidth: 1, color: theme.colors.text, paddingHorizontal: 13, width: 105 },
-  chips: { gap: 8, paddingHorizontal: 20, paddingTop: 12 },
+  viewControls: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 20, paddingBottom: 8 },
   resultHeader: { alignItems: "baseline", flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 20, paddingBottom: 12, paddingTop: 24 },
   resultTitle: { color: theme.colors.text, fontSize: 20, fontWeight: theme.typography.weight.semibold },
   resultCount: { color: theme.colors.muted, fontSize: 13 },
   list: { paddingHorizontal: 20, paddingBottom: 14 },
   location: { marginHorizontal: 20, gap: 12, paddingBottom: 16 }, locationError: { color: theme.colors.danger, marginHorizontal: 20, fontSize: 12, paddingBottom: 10 },
   map: { marginHorizontal: 20, marginTop: 16, gap: 10 }, mapNote: { color: theme.colors.muted, fontSize: 11, lineHeight: 17 },
+  mapLoading: { height: 320, borderRadius: 18, justifyContent: "center", backgroundColor: "#F0ECFF" },
   loadMore: { paddingHorizontal: 20 },
 });

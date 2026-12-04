@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Map as NativeMap, Camera, GeoJSONSource, Layer, TransformRequestManager, type CameraRef, type GeoJSONSourceRef, type MapRef } from "@maplibre/maplibre-react-native";
+import Constants from "expo-constants";
 import { Pressable, Text, View } from "react-native";
 import { businessBounds, businessFeatures, businessMapStyle, validBusinesses, type BusinessMapProps } from "@/lib/map";
 import { theme } from "@/constants/theme";
 // Identify the app only to the public tile host, never attach auth credentials.
-TransformRequestManager.addHeader({ id: "salonny-osm-user-agent", match: /^https:\/\/tile\.openstreetmap\.org\//, name: "User-Agent", value: "Salonny/0.1.0 (com.salonny.app)" });
+TransformRequestManager.addHeader({ id: "salonny-osm-user-agent", match: /^https:\/\/tile\.openstreetmap\.org\//, name: "User-Agent", value: `Salonny/${Constants.expoConfig?.version ?? "0.1.1"} (com.salonny.app)` });
 const clusterLayer = "business-clusters";
 const pinLayer = "business-pins";
 const hitRadius = 22;

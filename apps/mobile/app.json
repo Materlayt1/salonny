@@ -2,7 +2,7 @@
   "expo": {
     "name": "Salonny",
     "slug": "salonny",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "salonny",
@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "com.salonny.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#6C4BF4",
         "foregroundImage": "./assets/images/android-icon-foreground.png"

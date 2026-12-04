@@ -56,6 +56,37 @@ test("map loading is opt-in and list navigation remains available", async ({ pag
   await expect(result).toBeVisible();
 });
 
+test("the Discover tab opens the map without a deep link and keeps the list control in view", async ({ page }) => {
+  await mockApi(page);
+  const recommendedLimits: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/businesses" && url.searchParams.get("sort") === "recommended") {
+      recommendedLimits.push(url.searchParams.get("limit") ?? "");
+    }
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "İşletmeleri haritada gör", exact: true })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true }).first()).toBeAttached();
+  expect(recommendedLimits).toEqual(["12"]);
+
+  await page.getByRole("tab", { name: "Keşfet", exact: true }).click();
+  await expect(page).toHaveURL(/\/discover$/);
+  const map = page.getByTestId("business-map");
+  await expect(map).toBeInViewport();
+  await expect(map.getByRole("button", { name: "Test salonu, Bornova işletmesini seç" })).toBeVisible();
+  const list = page.getByText("Liste", { exact: true });
+  await expect(list).toBeInViewport();
+  await list.click();
+  await expect(map).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Ana Sayfa", exact: true }).click();
+  await page.getByRole("button", { name: "İşletmeleri haritada gör", exact: true }).click();
+  await expect(page).toHaveURL(/map=1/);
+  await expect(map).toBeInViewport();
+});
+
 test("map failure keeps the business list available and can recover", async ({ page, context }) => {
   await mockApi(page);
   await page.goto("/discover?map=1");

@@ -73,13 +73,13 @@ export type BusinessQuery = {
   lng?: number;
 };
 
-export async function listBusinesses(query: BusinessQuery = {}) {
+export async function listBusinesses(query: BusinessQuery = {}, signal?: AbortSignal) {
   const params = new URLSearchParams();
   Object.entries(query).forEach(([key, value]) => {
     if (value === undefined || value === "" || value === false) return;
     params.set(key, value === true ? "1" : String(value));
   });
-  const data = await requestJson<MarketplacePage>(`/api/businesses?${params}`);
+  const data = await requestJson<MarketplacePage>(`/api/businesses?${params}`, { signal });
   return { ...data, businesses: data.businesses.map(normalizeBusiness) };
 }
 

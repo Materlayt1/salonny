@@ -72,10 +72,13 @@ export default function HomeScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [openNow, setOpenNow] = useState(false);
   const [sort, setSort] = useState<BusinessFilters["sort"]>("recommended");
+  const directoryIsFiltered = Boolean(query.trim() || category || openNow || sort !== "recommended");
+  const needsRecommendedRail = directoryIsFiltered && (mapOpen || Boolean(browse.key));
+  const showNearby = Boolean(browse.area.radius && location.position);
   const popular = useBusinessRail("popular", { sort: "rating" }, 10);
   const newest = useBusinessRail("newest", { sort: "newest" }, 10);
-  const recommended = useBusinessRail("recommended", { sort: "recommended" }, 10);
-  const nearest = useBusinessRail("nearby", location.position ? { sort: "nearest", lat: location.position.latitude, lng: location.position.longitude } : { sort: "recommended" }, 10, Boolean(location.position));
+  const recommended = useBusinessRail("recommended", { sort: "recommended" }, 10, needsRecommendedRail);
+  const nearest = useBusinessRail("nearby", { sort: "nearest" }, 10, showNearby);
   const categories = useCategories();
   const directory = useBusinessDirectory({ q: query, category, city, open: openNow, sort, ...(sort === "nearest" && location.position ? { lat: location.position.latitude, lng: location.position.longitude } : {}) });
   const filters: BusinessFilters = { category, city, open: openNow, sort };
@@ -86,10 +89,14 @@ export default function HomeScreen() {
     [directory.data],
   );
   const refreshing = popular.isRefetching || newest.isRefetching || directory.isRefetching;
-  const scopedServices = browse.key ? [...new Map((recommended.data?.businesses ?? []).flatMap((business) => business.services).map((service) => [service.name, service])).values()].slice(0, 6) : highlights.data?.services ?? [];
-  const scopedReviews = (highlights.data?.reviews ?? []).filter((review) => !browse.key || recommended.data?.businesses.some((business) => business.slug === review.businessSlug));
+  const recommendedBusinesses = useMemo(() => directoryIsFiltered
+    ? recommended.data?.businesses
+    : directory.data?.pages[0]?.businesses.slice(0, 10), [directoryIsFiltered, recommended.data, directory.data]);
+  const mapSelection = recommendedBusinesses?.find((business) => business.id === mapSelectedId);
+  const scopedServices = browse.key ? [...new Map((recommendedBusinesses ?? []).flatMap((business) => business.services).map((service) => [service.name, service])).values()].slice(0, 6) : highlights.data?.services ?? [];
+  const scopedReviews = (highlights.data?.reviews ?? []).filter((review) => !browse.key || recommendedBusinesses?.some((business) => business.slug === review.businessSlug));
   const refresh = () => {
-    void Promise.all([popular.refetch(), newest.refetch(), recommended.refetch(), highlights.refetch(), ...(location.position ? [nearest.refetch()] : []), categories.refetch(), directory.refetch()]);
+    void Promise.all([popular.refetch(), newest.refetch(), ...(needsRecommendedRail ? [recommended.refetch()] : []), highlights.refetch(), ...(showNearby ? [nearest.refetch()] : []), categories.refetch(), directory.refetch()]);
   };
 
   return (
@@ -119,6 +126,7 @@ export default function HomeScreen() {
             <TextInput editable={hydrated} accessibilityLabel="Hizmet, işletme veya kategori ara" value={heroQuery} onChangeText={setHeroQuery} placeholder="Hizmet, işletme veya kategori ara..." placeholderTextColor={theme.colors.muted} style={styles.heroSearchText} returnKeyType="search" onSubmitEditing={() => router.push({ pathname: "/discover", params: { q: heroQuery } })} />
             <Pressable disabled={!hydrated} accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { q: heroQuery } })} style={styles.searchButton}><Text style={styles.searchButtonText}>Ara</Text></Pressable>
           </View>
+          <AppButton label="İşletmeleri haritada gör" variant="secondary" onPress={() => router.push({ pathname: "/discover", params: { map: "1" } })} />
           <View style={styles.shortcuts}><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { nearby: "1" } })} style={styles.shortcut}><Search size={16} color={theme.colors.primary} /><Text style={styles.shortcutText}>Yakınımdakiler</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { open: "1" } })} style={styles.shortcut}><Clock3 size={16} color={theme.colors.primary} /><Text style={styles.shortcutText}>Şu an açık</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { sort: "rating" } })} style={styles.shortcut}><Star size={16} color={theme.colors.primary} /><Text style={styles.shortcutText}>En yüksek puan</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { sort: "price" } })} style={styles.shortcut}><Sparkles size={16} color={theme.colors.primary} /><Text style={styles.shortcutText}>Uygun fiyat</Text></Pressable></View>
         </LinearGradient>
 
@@ -149,7 +157,7 @@ export default function HomeScreen() {
 
         <BusinessRail title={browse.area.radius ? "Sana en yakın işletmeler" : "En popüler işletmeler"} subtitle={browse.area.radius ? "Yalnız 25 km içindeki işletmeler" : `${browse.label} · yüksek puanlı işletmeler`} businesses={(browse.area.radius ? nearest : popular).data?.businesses ?? []} loading={(browse.area.radius ? nearest : popular).isPending} sort={browse.area.radius ? "nearest" : "rating"} />
         {location.error ? <Text style={styles.locationError}>{location.error}</Text> : null}
-        <View style={styles.mapBlock}><Text style={styles.mapEyebrow}>CANLI KEŞİF HARİTASI</Text><Text style={styles.mapTitle}>Çevrendeki seçenekleri tek bakışta gör.</Text><Text style={styles.heroText}>Gerçek işletme konumları. Bir noktaya dokun, işletmeyi seç ve ayrıntılara geç.</Text>{mapOpen ? <><BusinessMap items={recommended.data?.businesses ?? []} selectedId={mapSelectedId} onSelect={(business) => setMapSelectedId(business.id)} height={280} />{recommended.data?.businesses.find((business) => business.id === mapSelectedId) ? <BusinessCard compact business={recommended.data.businesses.find((business) => business.id === mapSelectedId)!} /> : null}<AppButton label="Haritada keşfet" variant="secondary" onPress={() => router.push({ pathname: "/discover", params: { map: "1" } })} /></> : <AppButton label="Haritayı aç" variant="secondary" onPress={() => setMapOpen(true)} />}<LocationAction label={location.position ? "Yakınındaki işletmeleri gör" : "Konumumu aç"} onGranted={() => router.push({ pathname: "/discover", params: { nearby: "1", map: "1" } })} /></View>
+        <View style={styles.mapBlock}><Text style={styles.mapEyebrow}>CANLI KEŞİF HARİTASI</Text><Text style={styles.mapTitle}>Çevrendeki seçenekleri tek bakışta gör.</Text><Text style={styles.heroText}>Gerçek işletme konumları. Bir noktaya dokun, işletmeyi seç ve ayrıntılara geç.</Text>{mapOpen ? <><BusinessMap items={recommendedBusinesses ?? []} selectedId={mapSelectedId} onSelect={(business) => setMapSelectedId(business.id)} height={280} />{mapSelection ? <BusinessCard compact business={mapSelection} /> : null}<AppButton label="Haritada keşfet" variant="secondary" onPress={() => router.push({ pathname: "/discover", params: { map: "1" } })} /></> : <AppButton label="Haritayı aç" variant="secondary" onPress={() => setMapOpen(true)} />}<LocationAction label={location.position ? "Yakınındaki işletmeleri gör" : "Konumumu aç"} onGranted={() => router.push({ pathname: "/discover", params: { nearby: "1", map: "1" } })} /></View>
         {scopedServices.length ? <View><SectionHeader title="Popüler hizmet ve kategoriler" subtitle="Aradığın hizmete doğrudan ulaş" /><View style={styles.serviceGrid}>{scopedServices.map((service) => <Pressable accessibilityRole="button" key={service.name} style={styles.serviceTile} onPress={() => router.push({ pathname: "/discover", params: { q: service.name } })}><Text style={styles.serviceName}>{service.name}</Text><Text style={styles.servicePrice}>{service.price.toLocaleString("tr-TR")} TL&apos;den başlayan</Text><ChevronRight size={17} color={theme.colors.primary} /></Pressable>)}</View></View> : null}
         <BusinessRail title="Yeni eklenen işletmeler" subtitle="Platforma yeni katılanları keşfet" businesses={newest.data?.businesses ?? []} loading={newest.isPending} sort="newest" />
         <BusinessRail title="En yüksek puanlılar" subtitle="Doğrulanmış değerlendirmelerde öne çıkanlar" businesses={(popular.data?.businesses ?? []).filter((business) => business.reviews > 0)} loading={popular.isPending} sort="rating" />

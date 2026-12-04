@@ -14,12 +14,13 @@ function withArea(query: BusinessQuery, area: BrowseArea) {
 const pageSize = 12;
 
 function useDebounced(value: string | undefined) {
-  const [settled, setSettled] = useState(value);
+  const search = value?.trim() ?? "";
+  const [settled, setSettled] = useState(search);
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), 300);
+    const timer = setTimeout(() => setSettled(search), 300);
     return () => clearTimeout(timer);
-  }, [value]);
-  return settled;
+  }, [search]);
+  return search ? settled : "";
 }
 
 export function useBusinessRail(
@@ -32,7 +33,7 @@ export function useBusinessRail(
   const scoped = withArea(query, browse.area);
   return useQuery({
     queryKey: ["business-rail", key, scoped, limit],
-    queryFn: async () => { const result = await listBusinesses({ ...scoped, limit }); return { ...result, businesses: result.businesses.filter((business) => businessInArea(business, browse.area)) }; },
+    queryFn: async ({ signal }) => { const result = await listBusinesses({ ...scoped, limit }, signal); return { ...result, businesses: result.businesses.filter((business) => businessInArea(business, browse.area)) }; },
     enabled: enabled && browse.ready,
   });
 }
@@ -44,11 +45,11 @@ export function useBusinessDirectory(query: Omit<BusinessQuery, "offset" | "limi
   return useInfiniteQuery({
     queryKey: ["business-directory", settled],
     initialPageParam: 0,
-    queryFn: async ({ pageParam }) => { const result = await listBusinesses({
+    queryFn: async ({ pageParam, signal }) => { const result = await listBusinesses({
       ...settled,
       offset: pageParam,
       limit: pageSize,
-    }); return { ...result, businesses: result.businesses.filter((business) => businessInArea(business, browse.area)) }; },
+    }, signal); return { ...result, businesses: result.businesses.filter((business) => businessInArea(business, browse.area)) }; },
     enabled: browse.ready,
     getNextPageParam: (lastPage, pages) =>
       lastPage.hasMore ? pages.length * pageSize : undefined,
