@@ -4,6 +4,7 @@ Bu belge `apps/mobile` altındaki Expo/React Native uygulamasının Google Play 
 
 ## Kod ve güvenlik kapısı
 
+- [x] 4 Aralık Android 0.1.0 önizleme APK'sı ARM64 ve x86_64 için test anahtarıyla imzalandı. 4 GB'lık Pixel 7 emülatöründe başlangıç, canlı Keşfet sonuçları, mor pin seçimi ve seçilen Gogo kartından işletme ayrıntısına geçiş doğrulandı. Fiziksel Android ve iPhone kabulü ile mağaza imzaları bekliyor.
 - [x] 3 Aralık önizlemesi `b4598b6` Netlify'a dağıtıldı. Expo tarayıcı önizlemesinde 240 test geçti ve 2 test atlandı. Masaüstü ve telefon boyutlarını kapsayan Next.js koşusunda 51 test geçti ve 1 test atlandı. Güvenlik, tip, SQL, Next.js üretim derlemesi ve Expo paketleme adımları da geçti. [GitHub doğrulama kaydı](https://github.com/Materlayt1/salonny/actions/runs/47118815192).
 - [x] 034–037 native paket defteri, çoklu-işletme kampanyaları, müşteri bakım/geçmişi ve kurulum/görseller kodu tamamlandı; 13 Ekim açık onayla canlı kuruldu, 52/52 salt-okunur kaynak/yetki/veri koruma kontrolü geçti. Yeni özel bakım görseli yükleme, ilave işletme oluşturma, fiziksel cihaz ve gerçek yazım/yarış kabulü bu kapının dışında. [Kapsam ve son doğrulama](native-advanced-completion.md).
 - [x] 14 Ekim yeni kaynak: 700 birim, 427 izole SQL, temiz preview'da 184/184 mobil E2E (182 kontrollü + 2 public Gogo; skip/retry yok). 52 hedef ekran testi ayrıca geçti. Web 49 başarılı/9 platform atlaması, tip/lint/güvenlik/Next.js build ve ayrı Android/iOS Hermes + web export başarılı. İmzalı paket/mağaza veya production trafik kabulü değildir.
