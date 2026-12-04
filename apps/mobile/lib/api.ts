@@ -137,9 +137,9 @@ export async function getAvailability(input: {
   employeeId: string;
   serviceId: string;
   date: string;
-}) {
+}, signal?: AbortSignal) {
   const params = new URLSearchParams(input);
-  return requestJson<{ slots: string[] }>(`/api/availability?${params}`);
+  return requestJson<{ slots: string[] }>(`/api/availability?${params}`, { signal });
 }
 
 export async function createBooking(

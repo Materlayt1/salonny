@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { AppButton, BrandHeader, EmptyState, ErrorState, LoadingState, Screen, SectionHeader } from "@/components/app-ui";
 import { BusinessCard } from "@/components/business-card";
@@ -58,6 +59,8 @@ function BusinessRail({ title, subtitle, businesses, sort = "recommended", loadi
 }
 
 export default function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const reviewWidth = Math.min(300, width - 56);
   const hydrated = useHydrated();
   const { user } = useAuth();
   const [query, setQuery] = useState("");
@@ -161,7 +164,14 @@ export default function HomeScreen() {
         {scopedServices.length ? <View><SectionHeader title="Popüler hizmet ve kategoriler" subtitle="Aradığın hizmete doğrudan ulaş" /><View style={styles.serviceGrid}>{scopedServices.map((service) => <Pressable accessibilityRole="button" key={service.name} style={styles.serviceTile} onPress={() => router.push({ pathname: "/discover", params: { q: service.name } })}><Text style={styles.serviceName}>{service.name}</Text><Text style={styles.servicePrice}>{service.price.toLocaleString("tr-TR")} TL&apos;den başlayan</Text><ChevronRight size={17} color={theme.colors.primary} /></Pressable>)}</View></View> : null}
         <BusinessRail title="Yeni eklenen işletmeler" subtitle="Platforma yeni katılanları keşfet" businesses={newest.data?.businesses ?? []} loading={newest.isPending} sort="newest" />
         <BusinessRail title="En yüksek puanlılar" subtitle="Doğrulanmış değerlendirmelerde öne çıkanlar" businesses={(popular.data?.businesses ?? []).filter((business) => business.reviews > 0)} loading={popular.isPending} sort="rating" />
-        {scopedReviews.length ? <View><SectionHeader title="Müşteriler ne diyor?" subtitle="Tamamlanan randevulardan gelen gerçek değerlendirmeler" /><FlatList horizontal data={scopedReviews} keyExtractor={(review) => review.id} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} ItemSeparatorComponent={() => <View style={{ width: 12 }} />} renderItem={({ item: review }) => <Pressable accessibilityRole="button" onPress={() => router.push(`/business/${review.businessSlug}`)} style={styles.reviewCard}><Text style={styles.reviewVerified}>Doğrulanmış</Text><Text style={styles.reviewStars}>{"★".repeat(review.rating)}</Text><Text numberOfLines={4} style={styles.reviewComment}>{review.comment}</Text><Text style={styles.serviceName}>{review.businessName}</Text><Text style={styles.servicePrice}>İşletmeye git →</Text></Pressable>} /></View> : null}
+        {scopedReviews.length ? <View>
+          <SectionHeader title="Müşteriler ne diyor?" subtitle="Tamamlanan randevulardan gelen gerçek değerlendirmeler" />
+          <FlatList horizontal data={scopedReviews} keyExtractor={(review) => review.id} showsHorizontalScrollIndicator={false}
+            snapToInterval={reviewWidth + 12} decelerationRate="fast" contentContainerStyle={styles.rail} ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+            renderItem={({ item: review }) => <Pressable accessibilityRole="button" accessibilityHint={`${review.businessName} işletmesinin sayfasını açar`} onPress={() => router.push(`/business/${review.businessSlug}`)} style={[styles.reviewCard, { width: reviewWidth }]}>
+              <Text style={styles.reviewVerified}>Doğrulanmış</Text><Text style={styles.reviewStars} accessibilityLabel={`5 üzerinden ${review.rating}`}>{"★".repeat(review.rating)}</Text><Text numberOfLines={4} style={styles.reviewComment}>{review.comment}</Text><Text style={styles.serviceName}>{review.businessName}</Text><Text style={styles.servicePrice}>İşletmeye git →</Text>
+            </Pressable>} />
+        </View> : null}
 
         <View style={styles.directoryHeader}>
           <SectionHeader title="Tüm işletmeler" subtitle="Filtrele, sırala ve sayfa sayfa keşfet" />
@@ -210,7 +220,7 @@ const styles = StyleSheet.create({
   railHeading: { flexDirection: "row", alignItems: "center" }, seeAll: { flexDirection: "row", alignItems: "center", paddingRight: 20, paddingTop: 10, gap: 3 }, seeAllText: { color: theme.colors.primary, fontSize: 11, fontWeight: "600" },
   rail: { paddingHorizontal: 20, paddingBottom: 8 },
   mapBlock: { margin: 20, padding: 18, gap: 12, borderRadius: 24, backgroundColor: "#F7F5FF", borderWidth: 1, borderColor: "#E8E2F6" }, mapEyebrow: { color: theme.colors.primary, fontSize: 10, fontWeight: theme.typography.weight.semibold, letterSpacing: 1 }, mapTitle: { color: theme.colors.text, fontSize: 22, fontWeight: theme.typography.weight.semibold, letterSpacing: -0.5 }, locationError: { color: theme.colors.danger, fontSize: 12, marginHorizontal: 20 },
-  serviceGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginHorizontal: 20 }, serviceTile: { width: "48%", padding: 16, gap: 8, backgroundColor: "#FAF9FF", borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border }, serviceName: { color: theme.colors.text, fontSize: 13, fontWeight: "600" }, servicePrice: { color: theme.colors.muted, fontSize: 11 }, reviewCard: { width: 280, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, padding: 20, gap: 12, backgroundColor: "#fff" }, reviewVerified: { color: theme.colors.success, fontSize: 10, fontWeight: "600" }, reviewStars: { color: "#E5A100", fontSize: 14 }, reviewComment: { color: theme.colors.text, fontSize: 13, lineHeight: 21, minHeight: 42 },
+  serviceGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginHorizontal: 20 }, serviceTile: { width: "48%", padding: 16, gap: 8, backgroundColor: "#FAF9FF", borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border }, serviceName: { color: theme.colors.text, fontSize: 13, fontWeight: "600" }, servicePrice: { color: theme.colors.muted, fontSize: 11 }, reviewCard: { borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, padding: 20, gap: 12, backgroundColor: "#fff" }, reviewVerified: { color: theme.colors.success, fontSize: 10, fontWeight: "600" }, reviewStars: { color: "#E5A100", fontSize: 14 }, reviewComment: { color: theme.colors.text, fontSize: 13, lineHeight: 21, minHeight: 42 },
   directoryHeader: { marginTop: 10 },
   filterSummary: { marginHorizontal: 20, padding: 12, backgroundColor: "#FBFAFF", borderRadius: 12, flexDirection: "row", gap: 12, alignItems: "center" }, summaryText: { flex: 1, color: theme.colors.muted, fontSize: 12, lineHeight: 19 },
   input: { backgroundColor: "#fff", borderColor: theme.colors.border, borderRadius: theme.radius.md, borderWidth: 1, color: theme.colors.text, fontSize: 15, marginHorizontal: 20, paddingHorizontal: 16, paddingVertical: 14 },

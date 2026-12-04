@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import {
   Keyboard,
@@ -23,6 +23,7 @@ import { FormField } from "@/components/form-field";
 import { signupPasswordMinimum, validateAuthEmail, validateAuthForm, type AuthFormErrors, type AuthFormField, type AuthFormMode } from "@/lib/auth-form";
 
 export default function AuthScreen() {
+  const { returnToBooking } = useLocalSearchParams<{ returnToBooking?: string }>();
   const { loading: authLoading, signIn, signUp, resetPassword, resendVerification } = useAuth();
   const [mode, setMode] = useState<AuthFormMode>("login");
   const [fullName, setFullName] = useState("");
@@ -108,7 +109,8 @@ export default function AuthScreen() {
         else router.replace("/");
       } else {
         const signedIn = await signUp(email.trim(), password, fullName.trim());
-        if (signedIn) router.replace("/");
+        if (signedIn && returnToBooking === "1" && router.canGoBack()) router.back();
+        else if (signedIn) router.replace("/");
         else setMessage("Hesabın oluşturuldu. E-postana gelen doğrulama bağlantısını aç.");
       }
     } catch (caught) {

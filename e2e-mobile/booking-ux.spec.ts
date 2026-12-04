@@ -24,6 +24,47 @@ async function expectFixedFooter(page: Page) {
   expect(box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
+test("a directory card opens times before login and restores the chosen time after login", async ({ page }) => {
+  const writes = await mockApi(page);
+  const availabilityRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/availability") availabilityRequests.push(request.url());
+  });
+  await page.goto("/discover?map=0");
+  await page.getByRole("button", { name: `${business.name} uygun saatlerini gör` }).click();
+  await expect(page.getByRole("heading", { name: "Sana uygun saati seç" })).toBeVisible();
+  await page.getByRole("button", { name: /^\d{2}:\d{2}$/ }).click();
+  await expect(page.getByLabel("Telefon", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Giriş yap ve devam et" }).click();
+  await page.getByLabel("E-posta", { exact: true }).fill("customer@example.com");
+  await page.getByLabel("Şifre", { exact: true }).fill("test-password");
+  await page.getByRole("button", { name: "Giriş yap", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/booking/${business.slug}`));
+  await expect(page.getByRole("button", { name: "Bilgileri kontrol et" })).toBeEnabled();
+  expect(availabilityRequests).toEqual([availabilityRequests[0], availabilityRequests[0]]);
+  await page.getByRole("button", { name: "Bilgileri kontrol et" }).click();
+  await expect(page.getByLabel("Telefon", { exact: true })).toHaveValue("05555555555");
+  expect(writes.filter((write) => write.path === "/api/bookings")).toHaveLength(0);
+});
+
+test("a guest time that disappears during login requires choosing a new slot", async ({ page }) => {
+  await mockApi(page);
+  let expired = false;
+  await page.route("**/api/availability?**", (route) => expired
+    ? route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { slots: [] } })
+    : route.fallback());
+  await page.goto(`/booking/${business.slug}?service=${business.services[0].id}`);
+  await page.getByRole("button", { name: /^\d{2}:\d{2}$/ }).click();
+  await page.getByRole("button", { name: "Giriş yap ve devam et" }).click();
+  await page.getByLabel("E-posta", { exact: true }).fill("customer@example.com");
+  await page.getByLabel("Şifre", { exact: true }).fill("test-password");
+  expired = true;
+  await page.getByRole("button", { name: "Giriş yap", exact: true }).click();
+  await expect(page.getByText("Bu gün dolu görünüyor", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bilgileri kontrol et" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "4. Onay adımı" })).toBeDisabled();
+});
+
 test("guided booking keeps its summary visible and validates contact fields beside their labels", async ({ page }) => {
   const writes = await mockApi(page);
   await signIn(page);

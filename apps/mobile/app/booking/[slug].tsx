@@ -21,18 +21,40 @@ import { BusinessUnavailable } from "@/components/business-unavailable";
 const steps = ["Hizmet", "Uzman", "Tarih", "Onay"] as const;
 const titles = ["Hizmetini seç", "Uzmanını seç", "Sana uygun saati seç", "Bilgilerini kontrol et"];
 const descriptions = ["Süre ve fiyatları karşılaştır, sana uygun hizmetle devam et.", "Seçtiğin hizmeti veren uzmanlar aşağıda.", "İşletmenin yerel saatine göre önümüzdeki 14 gün.", "İletişim bilgilerin işletmeyle paylaşılır. Randevu özeti aşağıda."];
+type BookingSelection = { serviceId: string; employeeId: string; date: string; slot: string };
+
 function validPolicy(value: CustomerBookingPolicy) {
   return typeof value.allowed === "boolean" && (value.allowed || (["self_booking_forbidden", "booking_unavailable", "booking_policy_unavailable"].includes(value.code) && typeof value.message === "string" && value.message.length > 0 && value.message.length <= 1000));
 }
 
 export default function BookingScreen() {
   const { slug = "", service: initialService } = useLocalSearchParams<{ slug: string; service?: string }>();
-  const { user } = useAuth();
-  // Changing business/account/service entry remounts all local draft state together.
-  return <BookingContent key={`${slug}:${user?.id ?? "public"}:${initialService ?? ""}`} slug={slug} initialService={initialService} />;
+  return <BookingEntry key={`${slug}:${initialService ?? ""}`} slug={slug} initialService={initialService} />;
 }
 
-function BookingContent({ slug, initialService }: { slug: string; initialService?: string }) {
+function BookingEntry({ slug, initialService }: { slug: string; initialService?: string }) {
+  const { user, loading } = useAuth();
+  const accountId = user?.id ?? null;
+  const [handoff, setHandoff] = useState<{ selection: BookingSelection; accountId: string | null } | null>(null);
+  // Carry only the public selection into the first account that signs in from this screen.
+  if (handoff && !loading && handoff.accountId !== accountId) {
+    setHandoff(handoff.accountId === null && accountId ? { ...handoff, accountId } : null);
+  }
+
+  return <BookingContent key={accountId ?? "public"} slug={slug} initialService={initialService}
+    initialSelection={accountId && handoff?.accountId === accountId ? handoff.selection : undefined}
+    onSignIn={(selection) => {
+      setHandoff({ selection, accountId: null });
+      router.push({ pathname: "/auth", params: { returnToBooking: "1" } });
+    }} />;
+}
+
+function BookingContent({ slug, initialService, initialSelection, onSignIn }: {
+  slug: string;
+  initialService?: string;
+  initialSelection?: BookingSelection;
+  onSignIn: (selection: BookingSelection) => void;
+}) {
   const { session, user, loading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -44,25 +66,34 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
   const phoneInput = useRef<TextInputInstance>(null);
   const business = useBusiness(slug);
   const policy = useQuery({ queryKey: ["booking-policy", user?.id, session?.access_token, business.data?.id], queryFn: ({ signal }) => getCustomerBookingPolicy(business.data!.id, session!.access_token, signal), enabled: Boolean(session && business.data?.id), retry: false, staleTime: 0 });
-  const [step, setStep] = useState(0);
-  const [furthestStep, setFurthestStep] = useState(0);
-  const [selectedServiceId, setSelectedServiceId] = useState("");
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
-  const [date, setDate] = useState(dateKey(bookingDates[0]));
-  const [slotSelection, setSlotSelection] = useState({ key: "", value: "" });
+  const [activeStep, setStep] = useState<number | null>(null);
+  const [reachedStep, setFurthestStep] = useState<number | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState(initialSelection?.serviceId ?? "");
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(initialSelection?.employeeId ?? "");
+  const [date, setDate] = useState(() => bookingDates.some((item) => dateKey(item) === initialSelection?.date)
+    ? initialSelection!.date : dateKey(bookingDates[0]));
+  const [slotSelection, setSlotSelection] = useState(() => initialSelection
+    ? { key: `${initialSelection.serviceId}:${initialSelection.employeeId}:${initialSelection.date}`, value: initialSelection.slot }
+    : { key: "", value: "" });
   const [name, setName] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
   const [touched, setTouched] = useState({ name: false, phone: false });
   const [bookingFailure, setBookingFailure] = useState("");
   const [coupon, setCoupon] = useState<{ selection: string; quote: CouponQuote | null; pending: boolean } | null>(null);
   const profile = useQuery({ queryKey: ["customer-profile", user?.id], queryFn: () => getCustomerProfile(session!.access_token), enabled: Boolean(session) });
-  const serviceId = business.data?.services.find((service) => service.id === selectedServiceId)?.id || business.data?.services.find((service) => service.id === initialService)?.id || business.data?.services[0]?.id || "";
+  const linkedService = business.data?.services.find((service) => service.id === initialService);
+  const serviceId = business.data?.services.find((service) => service.id === selectedServiceId)?.id || linkedService?.id || business.data?.services[0]?.id || "";
 
   const employees = useMemo(() => {
     if (!business.data) return [];
     return business.data.employees.filter((employee) => !employee.services.length || employee.services.includes(serviceId));
   }, [business.data, serviceId]);
   const employeeId = employees.some((employee) => employee.id === selectedEmployeeId) ? selectedEmployeeId : employees[0]?.id ?? "";
+  const firstStep = initialSelection && initialSelection.serviceId === serviceId && employeeId
+    ? 2 : linkedService && employees.length ? (employees.length === 1 ? 2 : 1) : 0;
+  const step = activeStep ?? firstStep;
+  const furthestStep = reachedStep ?? firstStep;
+  const policyAllowsBooking = policy.data?.allowed === true && policy.data.businessId === business.data?.id && !policy.isError;
   const couponSelection = `${serviceId}:${employeeId}`;
   const activeCoupon = coupon?.selection === couponSelection ? coupon : null;
   const selectionKey = `${serviceId}:${employeeId}:${date}`;
@@ -74,10 +105,10 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
   const phoneError = !validBookingPhone(customerPhone) ? "Ülke koduyla veya başında 0 ile geçerli bir telefon yaz (en az 10 rakam)." : "";
 
   const availability = useQuery({
-    queryKey: ["availability", business.data?.id, serviceId, employeeId, date],
-    queryFn: () => getAvailability({ businessId: business.data!.id, branchId: business.data!.branchId!, serviceId, employeeId, date }),
-    enabled: Boolean(session && policy.data?.allowed && business.data?.branchId && serviceId && employeeId && date && step >= 2),
-    staleTime: 15_000,
+    queryKey: ["availability", business.data?.id, business.data?.branchId, serviceId, employeeId, date, user?.id],
+    queryFn: ({ signal }) => getAvailability({ businessId: business.data!.id, branchId: business.data!.branchId!, serviceId, employeeId, date }, signal),
+    enabled: Boolean(!authLoading && (!session || policyAllowsBooking) && business.data?.branchId && serviceId && employeeId && date && step >= 2),
+    staleTime: initialSelection ? 0 : 15_000,
   });
   // A refreshed response may remove a slot without a service/date change. Never submit that stale selection.
   const slot = slotSelection.key === selectionKey && availability.data?.slots.includes(slotSelection.value) ? slotSelection.value : "";
@@ -87,7 +118,7 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
   const moveTo = (next: number) => {
     Keyboard.dismiss();
     setStep(next);
-    setFurthestStep((current) => Math.max(current, next));
+    setFurthestStep((current) => Math.max(current ?? firstStep, next));
   };
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [step]);
   const changeService = (id: string) => {
@@ -105,7 +136,7 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
 
   const booking = useMutation({
     mutationFn: () => {
-      if (!policy.data?.allowed || policy.isError || policy.isFetching) throw new ApiError("Randevu yetkini yeniden kontrol et.", 403, "booking_policy_unavailable");
+      if (!policyAllowsBooking || policy.isFetching) throw new ApiError("Randevu yetkini yeniden kontrol et.", 403, "booking_policy_unavailable");
       if (activeCoupon?.pending) throw new ApiError("Kuponu uygula veya kaldırarak devam et.", 422, "coupon_not_applied");
       // Keep this guard independent from the button state and server-side validation.
       if (!session || !user || !business.data?.branchId || !serviceId || !employeeId || !slot || nameError || phoneError) throw new Error("Randevu bilgilerini kontrol et ve uygun bir saat seç.");
@@ -139,6 +170,8 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
 
   const continueBooking = () => {
     if (submitting.current || booking.isPending) return;
+    if (step >= 2 && (!slot || availability.isError || availability.isFetching)) return;
+    if (step === 2 && !session) { onSignIn({ serviceId, employeeId, date, slot }); return; }
     if (step < 3) { moveTo(step + 1); return; }
     setTouched({ name: true, phone: true });
     if (nameError || phoneError) {
@@ -154,15 +187,16 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
 
   if (authLoading || business.isLoading) return <Screen><LoadingState label="Randevu ekranı hazırlanıyor..." /></Screen>;
   if (business.isSuccess && business.data === null) return <BusinessUnavailable />;
-  if (!session || !user) return <Screen><EmptyState icon="◷" title="Randevu için giriş yap" detail="Bilgilerini güvenle kaydetmek ve randevunu yönetmek için hesabına giriş yap." action={<AppButton label="Giriş yap" onPress={() => router.push("/auth")} />} /></Screen>;
   if (business.isError || !business.data) return <Screen><ErrorState onRetry={() => void business.refetch()} /></Screen>;
-  if (policy.isPending || policy.isFetching) return <Screen><LoadingState label="Randevu yetkin kontrol ediliyor..." /></Screen>;
-  if (policy.isError || !policy.data || policy.data.businessId !== business.data.id) return <Screen><EmptyState title="Randevu yetkisi doğrulanamadı" detail="Bağlantını kontrol edip yeniden dene." action={<AppButton label="Yeniden dene" onPress={() => void policy.refetch()} />} /></Screen>;
-  if (!validPolicy(policy.data)) return <Screen><ErrorState onRetry={() => void policy.refetch()} /></Screen>;
-  if (!policy.data.allowed) return <Screen><EmptyState icon="!" title={policy.data.code === "self_booking_forbidden" ? "Kendi işletmene randevu alamazsın" : "Randevu şu anda açılamıyor"} detail={policy.data.message} action={<>{policy.data.code === "self_booking_forbidden" ? <AppButton label="İşletme paneline git" onPress={() => router.replace({ pathname: "/manage/[section]", params: { section: "appointments", businessId: business.data!.id } })} /> : <AppButton label="Yeniden dene" onPress={() => void policy.refetch()} />}<AppButton label="Başka işletmeleri keşfet" variant="secondary" onPress={() => router.replace("/discover")} /></>} /></Screen>;
+  if (session) {
+    if (policy.isPending) return <Screen><LoadingState label="Randevu yetkin kontrol ediliyor..." /></Screen>;
+    if (policy.isError || !policy.data || policy.data.businessId !== business.data.id) return <Screen><EmptyState title="Randevu yetkisi doğrulanamadı" detail="Bağlantını kontrol edip yeniden dene." action={<AppButton label="Yeniden dene" onPress={() => void policy.refetch()} />} /></Screen>;
+    if (!validPolicy(policy.data)) return <Screen><ErrorState onRetry={() => void policy.refetch()} /></Screen>;
+    if (!policy.data.allowed) return <Screen><EmptyState icon="!" title={policy.data.code === "self_booking_forbidden" ? "Kendi işletmene randevu alamazsın" : "Randevu şu anda açılamıyor"} detail={policy.data.message} action={<>{policy.data.code === "self_booking_forbidden" ? <AppButton label="İşletme paneline git" onPress={() => router.replace({ pathname: "/manage/[section]", params: { section: "appointments", businessId: business.data!.id } })} /> : <AppButton label="Yeniden dene" onPress={() => void policy.refetch()} />}<AppButton label="Başka işletmeleri keşfet" variant="secondary" onPress={() => router.replace("/discover")} /></>} /></Screen>;
+  }
   if (!business.data.branchId || !business.data.services.length || !business.data.employees.length) return <Screen><EmptyState icon="!" title="Randevu henüz açık değil" detail="Bu işletme hizmet veya çalışan planını tamamladığında randevu alabilirsin." /></Screen>;
 
-  const canContinue = step === 0 ? Boolean(serviceId) : step === 1 ? Boolean(employeeId) : Boolean(slot) && !availability.isError && (step !== 3 || !activeCoupon?.pending);
+  const canContinue = step === 0 ? Boolean(serviceId) : step === 1 ? Boolean(employeeId) : Boolean(slot) && !availability.isError && !availability.isFetching && (step !== 3 || (!activeCoupon?.pending && !policy.isFetching));
   const currentDateIndex = bookingDates.findIndex((item) => dateKey(item) === date);
   const nextDate = bookingDates[currentDateIndex + 1];
 
@@ -175,7 +209,7 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
         </View>
         <View style={styles.progress} accessibilityLabel={`Randevu adımı ${step + 1} / 4`}>
           {steps.map((label, index) => {
-            const disabled = index > furthestStep || booking.isPending || (index === 3 && !slot);
+            const disabled = index > furthestStep || booking.isPending || (index === 3 && (!session || !slot || availability.isFetching));
             return <Pressable key={label} accessibilityRole="button" accessibilityLabel={`${index + 1}. ${label} adımı`} aria-current={step === index ? "step" : undefined} accessibilityState={{ selected: step === index, disabled }} disabled={disabled} onPress={() => moveTo(index)} style={({ pressed }) => [styles.progressStep, pressed && styles.pressed]}>
               <View style={[styles.progressNumber, index <= step && styles.progressNumberActive]}><Text style={[styles.progressNumberText, index <= step && styles.progressNumberTextActive]}>{index + 1}</Text></View>
               <Text style={[styles.progressLabel, step === index && styles.progressLabelActive]}>{label}</Text>
@@ -221,7 +255,7 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
             </View>
           </> : null}
 
-          {step === 3 ? <View style={styles.details}>
+          {step === 3 && user ? <View style={styles.details}>
             <View style={styles.reviewCard}>
               <Text style={styles.reviewTitle}>Randevu detayları</Text>
               <Text style={styles.reviewText}>{selectedService?.name} · {selectedService?.duration} dk</Text>
@@ -236,7 +270,7 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
             {profile.isError ? <Text style={styles.stepDescription}>Kayıtlı iletişim bilgilerin yüklenemedi; bu alanları kendin doldurabilirsin.</Text> : null}
             {bookingFailure ? <Text style={styles.failure} accessibilityRole="alert">{bookingFailure}</Text> : null}
           </View> : null}
-          <View style={step === 3 ? styles.details : { display: "none" }}><CustomerBookingCoupon key={couponSelection} selection={{ businessId: business.data.id, branchId: business.data.branchId, serviceId, employeeId }} token={session.access_token} busy={booking.isPending} onChange={(quote, pending) => setCoupon({ selection: couponSelection, quote, pending })} /></View>
+          {session ? <View style={step === 3 ? styles.details : { display: "none" }}><CustomerBookingCoupon key={couponSelection} selection={{ businessId: business.data.id, branchId: business.data.branchId, serviceId, employeeId }} token={session.access_token} busy={booking.isPending} onChange={(quote, pending) => setCoupon({ selection: couponSelection, quote, pending })} /></View> : null}
         </ScrollView>
 
         <View testID="booking-summary-footer" style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -246,7 +280,7 @@ function BookingContent({ slug, initialService }: { slug: string; initialService
           </View>
           <View style={styles.footerActions}>
             {step > 0 ? <AppButton label="Geri" variant="ghost" onPress={() => moveTo(step - 1)} disabled={booking.isPending} style={styles.backButton} /> : null}
-            <AppButton label={step === 3 ? "Randevuyu oluştur" : step === 0 ? "Uzman seçimine geç" : step === 1 ? "Tarih seçimine geç" : "Bilgileri kontrol et"} busy={booking.isPending} disabled={!canContinue || (step === 3 && !user.email)} onPress={continueBooking} style={styles.nextButton} />
+            <AppButton label={step === 3 ? "Randevuyu oluştur" : step === 0 ? "Uzman seçimine geç" : step === 1 ? "Tarih seçimine geç" : session ? "Bilgileri kontrol et" : "Giriş yap ve devam et"} busy={booking.isPending} disabled={!canContinue || (step === 3 && !user?.email)} onPress={continueBooking} style={styles.nextButton} />
           </View>
         </View>
       </KeyboardAvoidingView>
