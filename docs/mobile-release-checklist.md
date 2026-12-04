@@ -4,6 +4,7 @@ Bu belge `apps/mobile` altındaki Expo/React Native uygulamasının Google Play 
 
 ## Kod ve güvenlik kapısı
 
+- [x] 3 Aralık önizlemesi `b4598b6` Netlify'a dağıtıldı. Expo tarayıcı önizlemesinde 240 test geçti ve 2 test atlandı. Masaüstü ve telefon boyutlarını kapsayan Next.js koşusunda 51 test geçti ve 1 test atlandı. Güvenlik, tip, SQL, Next.js üretim derlemesi ve Expo paketleme adımları da geçti. [GitHub doğrulama kaydı](https://github.com/Materlayt1/salonny/actions/runs/47118815192).
 - [x] 034–037 native paket defteri, çoklu-işletme kampanyaları, müşteri bakım/geçmişi ve kurulum/görseller kodu tamamlandı; 13 Ekim açık onayla canlı kuruldu, 52/52 salt-okunur kaynak/yetki/veri koruma kontrolü geçti. Yeni özel bakım görseli yükleme, ilave işletme oluşturma, fiziksel cihaz ve gerçek yazım/yarış kabulü bu kapının dışında. [Kapsam ve son doğrulama](native-advanced-completion.md).
 - [x] 14 Ekim yeni kaynak: 700 birim, 427 izole SQL, temiz preview'da 184/184 mobil E2E (182 kontrollü + 2 public Gogo; skip/retry yok). 52 hedef ekran testi ayrıca geçti. Web 49 başarılı/9 platform atlaması, tip/lint/güvenlik/Next.js build ve ayrı Android/iOS Hermes + web export başarılı. İmzalı paket/mağaza veya production trafik kabulü değildir.
 - [x] İleri vardiya dönemleri/şube ataması ve müşteri kupon ekranlarının kodu hazır; 031/032 canlı yetki güncellemeleri açık onayla kuruldu. 20/20 kurulum/ACL ve 14/14 fonksiyon/geçmiş kaynak denetimi geçti. Gerçek JWT/yazım/yarış kabulü ve mağaza/cihaz kapıları ayrıdır. [Vardiya](native-staff-schedules.md), [kupon](customer-coupons.md).
@@ -58,10 +59,30 @@ Bu belge `apps/mobile` altındaki Expo/React Native uygulamasının Google Play 
 - [ ] `eas build --profile preview --platform all` ile iç dağıtım paketlerini üret ve cihaz kabul testini tamamla.
 - [x] Foreground konum izni yalnız kullanıcının konum düğmesinden açıklama/onay sonrası istenir; arka plan konum izinleri kapalıdır. Gelecekteki kamera/bildirim izinlerini de yalnız gerekli anda iste.
 - [ ] App Store privacy nutrition label ve Play Data Safety yanıtlarını gerçek veri akışına göre doldur.
+- [ ] Hesap silme talebinin kim tarafından ve nasıl sonuçlandırılacağını, silinecek verileri ve varsa saklama sürelerini kesinleştir. Bu bilgileri gizlilik politikasına ve uygulama ile webdeki silme akışlarına yansıt.
 - [ ] Yaş derecelendirmesi, destek URL'si, mağaza açıklaması, ekran görüntüleri ve 1024×1024 mağaza ikonunu tamamla.
 - [ ] Apple inceleme hesabı ve notlarında işletmede ödeme yapıldığını açıkça belirt; gerçek kişisel veri kullanma.
 - [ ] Internal Testing ve TestFlight'ta çökmesiz oturum, giriş, rezervasyon, iptal/değişiklik ve hesap silme senaryolarını geçir.
 - [ ] Son onaydan sonra `eas submit --platform android` ve `eas submit --platform ios` çalıştır.
+
+## Türkçe mağaza metni
+
+| Alan | Metin |
+| --- | --- |
+| Uygulama adı | Salonny |
+| App Store alt başlığı | Güzellik ve bakım randevusu |
+| Google Play kısa açıklaması | Yakınındaki kuaförleri ve salonları keşfet, sana uygun saate randevu al. |
+| App Store anahtar kelimeleri | kuaför,berber,güzellik,bakım,randevu,saç,tırnak,manikür |
+
+Salonny ile yakınındaki kuaförleri, berberleri ve güzellik salonlarını keşfet. İşletmeleri listede veya haritada görüntüle. Hizmetleri, fiyatları ve müşteri yorumlarını incele.
+
+Hizmetini, çalışanı ve uygun saati seçerek randevunu oluştur. Randevularını tek yerden takip et, uygun olduğunda saatini değiştir veya iptal et. Beğendiğin işletmeleri favorilerine ekle ve tamamlanan randevular için yorum bırak.
+
+Ödemeni hizmet aldığın işletmede yaparsın.
+
+3 Aralık önizleme kontrolünde [gizlilik politikası](https://salonny-preview.netlify.app/privacy), [kullanım koşulları](https://salonny-preview.netlify.app/terms) ve [web hesap silme sayfası](https://salonny-preview.netlify.app/account-deletion) herkese açık HTTPS üzerinden açıldı. Yayından önce politika metnindeki ödeme sağlayıcısı ifadesini bu sürümün işletmede ödeme akışıyla eşleştir. Veri sorumlusunu, destek adresini ve mağaza kaydında kullanılacak alan adını yayın hesabı sahibiyle doğrula.
+
+Alan sınırları ve gerekli bilgiler [App Store Connect](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) ve [Google Play Console](https://support.google.com/googleplay/android-developer/answer/9859152) kılavuzlarında yer alır.
 
 ## İzleme ve kontrollü açılış
 
