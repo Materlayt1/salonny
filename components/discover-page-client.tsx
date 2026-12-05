@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -32,6 +33,7 @@ import { BrowseAreaSelector } from "@/components/browse-area-selector";
 import { useBrowseArea } from "@/components/use-browse-area";
 import { useMarketplaceDirectory } from "@/components/use-marketplace-directory";
 import { businessInArea } from "@salonny/contracts/browse-area";
+import { browseAreaStore } from "@/lib/browse-area-store";
 
 function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number) {
   const radius = 6371;
@@ -86,6 +88,12 @@ export default function DiscoverPage({
   if (minRating > 0) params.set("minRating", String(minRating));
   const directory = useMarketplaceDirectory(params.toString(), initialBusinesses);
   const { businesses, loading } = directory;
+  const requestNearbyArea = useCallback(async (isActive = () => true) => {
+    let areaUnchanged = true;
+    const stop = browseAreaStore.subscribe(() => { areaUnchanged = false; });
+    const granted = await requestPosition().finally(stop);
+    if (granted && areaUnchanged && isActive()) { selectArea("auto"); setSort("distance"); }
+  }, [requestPosition, selectArea]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -104,15 +112,13 @@ export default function DiscoverPage({
       setOpenNow(params.get("open") === "1");
       if (params.has("city")) selectArea(params.get("city") || "all");
       if (params.get("nearby") === "1") {
-        void requestPosition().then((granted) => {
-          if (active && granted) { selectArea("auto"); setSort("distance"); }
-        });
+        void requestNearbyArea(() => active);
       }
     });
     return () => {
       active = false;
     };
-  }, [requestPosition, selectArea]);
+  }, [requestNearbyArea, selectArea]);
 
   const filtered = useMemo(() => {
     let result = businesses
@@ -210,7 +216,7 @@ export default function DiscoverPage({
   }
 
   function locate() {
-    void requestPosition().then((granted) => { if (granted) { browse.select("auto"); setSort("distance"); } });
+    void requestNearbyArea();
   }
 
   const results = loading ? (
