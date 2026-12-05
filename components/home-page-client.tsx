@@ -31,7 +31,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { BRAND } from "@/config/brand";
 import { BrowseAreaSelector } from "@/components/browse-area-selector";
 import { useAreaBusinesses } from "@/components/use-area-businesses";
-import { canonicalBusinessPath } from "@/lib/seo";
+import { canonicalBusinessPath, seoSlug } from "@/lib/seo";
 import type { Business, Category } from "@/lib/types";
 
 type PopularItem = {
@@ -108,6 +108,16 @@ function BusinessRail({ businesses }: { businesses: Business[] }) {
 
 export default function HomePageClient({ initialBusinesses, categories, initialUnavailable = false }: { initialBusinesses: Business[]; categories: Category[]; initialUnavailable?: boolean }) {
   const { businesses, label, loading, error, key: areaKey } = useAreaBusinesses(initialBusinesses, initialUnavailable);
+  const categoryIds = new Map(categories.map((category) => [seoSlug(category.name), category.id]));
+  const startingPrices = new Map<string, number>();
+  for (const business of businesses) {
+    const categoryId = categoryIds.get(seoSlug(business.category));
+    if (!categoryId) continue;
+    for (const { price } of business.services) {
+      if (!Number.isFinite(price) || price < 0) continue;
+      startingPrices.set(categoryId, Math.min(price, startingPrices.get(categoryId) ?? price));
+    }
+  }
   const popular = [...businesses]
     .sort(
       (a, b) =>
@@ -257,7 +267,7 @@ export default function HomePageClient({ initialBusinesses, categories, initialU
             description="İhtiyacına uygun alanı seç"
             href="/kategoriler"
           />
-          <CategoryGrid categories={categories} />
+          <CategoryGrid categories={categories} startingPrices={startingPrices} />
         </section>
 
         {sponsored.length > 0 && (
