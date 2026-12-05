@@ -52,6 +52,7 @@ function normalizeBusiness(business: Business): Business {
   return {
     ...business,
     image: absoluteAssetUrl(business.image),
+    cardPhoto: business.cardPhoto ? absoluteAssetUrl(business.cardPhoto) : undefined,
     logo: business.logo ? absoluteAssetUrl(business.logo) : undefined,
     gallery: business.gallery.map(absoluteAssetUrl),
     employees: business.employees.map((employee) => ({

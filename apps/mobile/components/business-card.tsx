@@ -1,6 +1,7 @@
 import type { Business } from "@salonny/contracts";
 import { router } from "expo-router";
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { theme } from "@/constants/theme";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, Star, MapPin, BadgeCheck, Clock3 } from "lucide-react-native";
@@ -25,6 +26,16 @@ export function BusinessCard({ business, compact = false }: { business: Business
         onPress={() => router.push(`/business/${business.slug}`)}
         style={({ pressed }) => [styles.cardContent, pressed && styles.pressed]}
       >
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={[StyleSheet.absoluteFill, styles.backdrop]}>
+          {business.cardPhoto ? <Image testID="business-card-photo" source={{ uri: business.cardPhoto }} style={styles.backdropPhoto} /> : null}
+          <LinearGradient
+            colors={["#FFFDFE", "#FCF9FF", "#F8F2FFF2", "#F2E8FCC2", "#DFCEF67A"]}
+            locations={[0, 0.34, 0.56, 0.78, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
         <View style={styles.cover}>
           <Image alt={`${business.name} kapak fotoğrafı`} source={{ uri: business.image }} style={styles.image} />
           {business.sponsored ? <Text style={styles.sponsored}>Sponsorlu</Text> : null}
@@ -69,12 +80,14 @@ const styles = StyleSheet.create({
     borderColor: "#E6E1F2",
     overflow: "hidden",
   },
-  cardContent: { flexDirection: "row", alignItems: "center", padding: 10, gap: 12 },
+  cardContent: { flexDirection: "row", alignItems: "center", padding: 10, gap: 12, overflow: "hidden" },
+  backdrop: { backgroundColor: "#EDE4FC" },
+  backdropPhoto: { position: "absolute", top: 0, right: 0, width: "66%", height: "100%", resizeMode: "cover", opacity: 0.72 },
   pressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
-  cover: { height: 100, width: 88, borderRadius: 14, overflow: "hidden", backgroundColor: theme.colors.primarySoft },
+  cover: { height: 88, width: 78, borderRadius: 14, overflow: "hidden", backgroundColor: theme.colors.primarySoft },
   image: { width: "100%", height: "100%", resizeMode: "cover" },
   body: { flex: 1, minWidth: 0, gap: 4, paddingVertical: 3, paddingRight: 4 },
-  category: { color: theme.colors.muted, fontSize: 12, lineHeight: 18 },
+  category: { color: "#504759", fontSize: 12, lineHeight: 18 },
   metaRow: { alignItems: "center", flexDirection: "row", gap: 4 },
   availability: {
     flexDirection: "row",
@@ -94,8 +107,8 @@ const styles = StyleSheet.create({
   favoriteBadge: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#FFFFFFED", alignItems: "center", justifyContent: "center" },
   sponsored: { position: "absolute", left: 4, bottom: 5, color: "#fff", backgroundColor: "#0009", padding: 4, borderRadius: 6, fontSize: 10 },
   titleRow: { alignItems: "center", flexDirection: "row", gap: 6 },
-  title: { color: theme.colors.text, flex: 1, fontSize: 17, lineHeight: 23, fontWeight: theme.typography.weight.semibold },
-  meta: { color: theme.colors.muted, fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  title: { color: theme.colors.text, flexShrink: 1, fontSize: 17, lineHeight: 23, fontWeight: theme.typography.weight.semibold },
+  meta: { color: "#504759", fontSize: 12, lineHeight: 18, flexShrink: 1 },
   footer: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, marginHorizontal: 10, paddingVertical: 7 },
   rating: { color: theme.colors.text, fontSize: 13, lineHeight: 18, fontWeight: theme.typography.weight.semibold },
   price: { color: theme.colors.text, fontSize: 13, lineHeight: 18, fontWeight: theme.typography.weight.semibold, flexShrink: 0 },

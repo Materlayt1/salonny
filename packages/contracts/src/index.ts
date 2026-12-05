@@ -57,6 +57,7 @@ export type Business = {
   address: string;
   image: string;
   gallery: string[];
+  cardPhoto?: string;
   logo?: string;
   open: boolean;
   nextAvailable: string;

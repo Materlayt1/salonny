@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockApi } from "./fixtures";
+import { business, mockApi } from "./fixtures";
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 
 test("filter drafts only change results when applied and reset is actionable", async ({ page }) => {
@@ -69,6 +69,7 @@ test("cards keep the time shortcut compact and tappable beside the price at 320p
   expect(favoriteBox.width).toBeGreaterThanOrEqual(48);
   expect(favoriteBox.height).toBeGreaterThanOrEqual(48);
   await expect(page.getByText("Bornova", { exact: true })).toHaveCSS("font-size", "12px");
+  await expect(page.getByTestId("business-card-photo")).toHaveCount(0);
 
   const shortcut = page.getByRole("button", { name: "Test salonu için saat seç", exact: true });
   await expect(shortcut).toHaveText("Saat seç");
@@ -80,6 +81,21 @@ test("cards keep the time shortcut compact and tappable beside the price at 320p
   expect(buttonBox.x).toBeGreaterThan(priceBox.x + priceBox.width);
   expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
   expect(priceBox.y + priceBox.height / 2).toBeCloseTo(buttonBox.y + buttonBox.height / 2, 0);
+});
+
+test("the first uploaded photo appears behind card details and keeps the booking shortcut tappable", async ({ page }) => {
+  const photoPath = "/recovered/gogo-varol.webp";
+  await mockApi(page);
+  await page.route("http://localhost:3001/api/businesses?**", (route) => route.fulfill({
+    headers: { "Access-Control-Allow-Origin": "*" },
+    json: { businesses: [{ ...business, cardPhoto: photoPath, employees: [] }], total: 1, hasMore: false },
+  }));
+  const photoLoaded = page.waitForResponse((response) => response.url().endsWith(photoPath) && response.ok());
+  await page.goto("/discover?map=0");
+  await photoLoaded;
+  await expect(page.getByTestId("business-card-photo")).toBeVisible();
+  await page.getByRole("button", { name: "Test salonu için saat seç" }).click();
+  await expect(page.getByRole("heading", { name: "Sana uygun saati seç" })).toBeVisible();
 });
 
 test("loading results uses honest static card placeholders", async ({ page }) => {
