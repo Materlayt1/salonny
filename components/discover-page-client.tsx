@@ -88,7 +88,7 @@ export default function DiscoverPage({
   if (minRating > 0) params.set("minRating", String(minRating));
   const directory = useMarketplaceDirectory(params.toString(), initialBusinesses);
   const { businesses, loading } = directory;
-  const requestNearbyArea = useCallback(async (isActive = () => true) => {
+  const requestNearbyArea = useCallback(async (isActive: () => boolean = () => true) => {
     let areaUnchanged = true;
     const stop = browseAreaStore.subscribe(() => { areaUnchanged = false; });
     const granted = await requestPosition().finally(stop);
