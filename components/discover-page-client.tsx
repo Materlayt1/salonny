@@ -104,8 +104,9 @@ export default function DiscoverPage({
       setOpenNow(params.get("open") === "1");
       if (params.has("city")) selectArea(params.get("city") || "all");
       if (params.get("nearby") === "1") {
-        selectArea("auto");
-        void requestPosition().then((granted) => { if (active && granted) setSort("distance"); });
+        void requestPosition().then((granted) => {
+          if (active && granted) { selectArea("auto"); setSort("distance"); }
+        });
       }
     });
     return () => {

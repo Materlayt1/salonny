@@ -6,6 +6,7 @@ import { TURKEY_CITIES, cityKey } from "@salonny/contracts/browse-area";
 import { useBrowseArea } from "@/providers/browse-area-provider";
 import { theme } from "@/constants/theme";
 import { AppButton } from "@/components/app-ui";
+import { LocationFeedback } from "@/components/location-action";
 
 export function BrowseAreaSelector() {
   const browse = useBrowseArea();
@@ -42,6 +43,7 @@ export function BrowseAreaSelector() {
             <View style={styles.current}><View style={styles.currentIcon}><MapPin size={23} color={theme.colors.primary} /></View><View style={{ flex: 1 }}><Text style={styles.note}>Şu an gösterilen bölge</Text><Text style={styles.currentLabel}>{browse.label}</Text><Text style={styles.note}>{browse.area.radius ? "Yalnız 25 km çevrendeki işletmeler." : browse.area.city ? "Yalnız seçtiğin şehirdeki işletmeler." : "Türkiye genelindeki yayındaki işletmeler."}</Text></View></View>
             <Pressable accessibilityRole="button" accessibilityLabel="Şehri değiştir" onPress={() => setStage("cities")} style={styles.change}><MapPin size={19} color={theme.colors.primary} /><View style={{ flex: 1 }}><Text style={styles.changeLabel}>Şehri değiştir</Text><Text style={styles.note}>81 şehir arasından seçim yap</Text></View><ChevronRight size={19} color={theme.colors.primary} /></Pressable>
             <AppButton label="Konumumu kullan · 25 km" busy={browse.location.busy} variant="secondary" onPress={() => void requestPosition()} />
+            {requested ? <LocationFeedback /> : null}
             <AppButton label="Tüm şehirleri göster" variant="ghost" onPress={() => choose("all")} />
           </ScrollView> : <>
             <Text style={styles.note}>İşletmeleri görmek istediğin şehri seç.</Text>
@@ -51,7 +53,6 @@ export function BrowseAreaSelector() {
               {!cities.length ? <View style={styles.noResults}><Text style={styles.label}>Şehir bulunamadı</Text><Text style={styles.note}>Şehir adını kontrol et veya aramayı temizle.</Text><AppButton label="Aramayı temizle" variant="ghost" onPress={() => setSearch("")} /></View> : null}
             </ScrollView>
           </>}
-          {requested && browse.location.error ? <Text accessibilityRole="alert" style={styles.error}>{browse.location.error}</Text> : null}
           <Text style={styles.note}>Seçimin ana sayfa ve keşfette birlikte uygulanır. GPS koordinatları kaydedilmez.</Text>
         </SafeAreaView>
       </KeyboardAvoidingView>
@@ -74,5 +75,5 @@ const styles = StyleSheet.create({
   changeLabel: { color: theme.colors.primary, fontSize: 15, fontWeight: "500", marginBottom: 3 },
   input: { minHeight: 48, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, paddingHorizontal: 13, color: theme.colors.text },
   summary: { gap: 12 }, options: { gap: 4 }, option: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, borderRadius: 10 },
-  selected: { backgroundColor: theme.colors.primarySoft }, noResults: { gap: 8, padding: 16 }, error: { color: theme.colors.danger, fontSize: 12 },
+  selected: { backgroundColor: theme.colors.primarySoft }, noResults: { gap: 8, padding: 16 },
 });

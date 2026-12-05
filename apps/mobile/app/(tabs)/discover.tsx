@@ -40,26 +40,36 @@ function DiscoverContent({ params, mapMode }: { params: { category?: string; q?:
     : !(params.q || params.category || params.open || params.sort || params.nearby);
   const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState(params.q ?? "");
+  const [locationRequested, setLocationRequested] = useState(params.nearby === "1");
   const browse = useBrowseArea();
   const selectArea = browse.select;
-  useEffect(() => { if (params.city) selectArea(params.city); else if (params.nearby === "1") selectArea("auto"); }, [params.city, params.nearby, selectArea]);
+  useEffect(() => { if (params.city) selectArea(params.city); }, [params.city, selectArea]);
   const city = canonicalCity(browse.selection) ?? "";
+  const usingLocation = browse.area.radius !== undefined;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [categorySelection, setCategorySelection] = useState<{ source: string; value: string } | null>(null);
   const categorySource = params.category ?? "";
   const category = categorySelection?.source === categorySource ? categorySelection.value : categorySource;
   const setCategory = (value: string) => setCategorySelection({ source: categorySource, value });
   const [openNow, setOpenNow] = useState(params.open === "1");
-  const [sort, setSort] = useState<BusinessQuery["sort"]>(params.sort === "rating" || params.sort === "newest" || params.sort === "name" || params.sort === "price" ? params.sort : params.nearby === "1" && location.position ? "nearest" : "recommended");
+  const [selectedSort, setSort] = useState<BusinessQuery["sort"]>(params.sort === "rating" || params.sort === "newest" || params.sort === "name" || params.sort === "price" ? params.sort : undefined);
+  const sort = !usingLocation && selectedSort === "nearest" ? "recommended" : selectedSort ?? (usingLocation ? "nearest" : "recommended");
   const categories = useCategories();
-  const directory = useBusinessDirectory({ q: query, city, category, open: openNow, sort, ...(sort === "nearest" && location.position ? { lat: location.position.latitude, lng: location.position.longitude } : {}) });
+  const directory = useBusinessDirectory({ q: query, category, open: openNow, sort });
   const businesses = useMemo(
     () => directory.data?.pages.flatMap((page) => page.businesses) ?? [],
     [directory.data],
   );
   const selected = businesses.find((business) => business.id === selectedId);
-  const filters: BusinessFilters = { category, city, sort: sort ?? "recommended", open: openNow };
-  const applyFilters = (values: BusinessFilters) => { setCategory(values.category); browse.select(values.city.trim() || "auto"); setSort(values.sort); setOpenNow(values.open); setFiltersOpen(false); setSelectedId(""); };
+  const filters: BusinessFilters = { category, city, sort, open: openNow };
+  const enableNearby = () => { browse.select("auto"); setSort("nearest"); setLocationRequested(false); setSelectedId(""); };
+  const disableNearby = () => { location.clearPosition(); browse.select("all"); setSort(undefined); setLocationRequested(false); setSelectedId(""); };
+  const applyFilters = (values: BusinessFilters) => {
+    setCategory(values.category);
+    if (values.city !== city) browse.select(values.city || "all");
+    if (!values.city && values.sort === "nearest" && location.position) browse.select("auto");
+    setSort(values.sort); setOpenNow(values.open); setFiltersOpen(false); setSelectedId("");
+  };
   const resetFilters = () => { setQuery(""); applyFilters({ ...defaultBusinessFilters }); };
 
   return (
@@ -70,8 +80,9 @@ function DiscoverContent({ params, mapMode }: { params: { category?: string; q?:
       <View style={styles.viewControls}>
         <Chip label="Liste" selected={!mapVisible} onPress={() => router.setParams({ map: "0" })} />
         <Chip label="Harita" selected={mapVisible} onPress={() => router.setParams({ map: "1" })} />
-        {location.position ? <Chip label="Konumu kapat" onPress={() => { location.clearPosition(); if (sort === "nearest") setSort("recommended"); }} /> : <Chip label="Yakınımdakiler" onPress={() => router.push({ pathname: "/discover", params: { nearby: "1" } })} />}
+        {usingLocation ? <Chip label="Konumu kapat" onPress={disableNearby} /> : <Chip label="Yakınımdakiler" selected={locationRequested} onPress={() => setLocationRequested((value) => !value)} />}
       </View>
+      {locationRequested && !usingLocation ? <View style={styles.location}><LocationAction onGranted={enableNearby} /></View> : null}
       {filterCount(filters) ? <View style={styles.activeFilters}><Text style={styles.activeSummary} numberOfLines={2}>{filterSummary(filters, categories.data?.categories ?? [])}</Text><Pressable accessibilityRole="button" onPress={resetFilters} style={styles.reset}><Text style={styles.resetText}>Temizle</Text></Pressable></View> : null}
       <FlatList
         data={businesses} keyExtractor={(item) => item.id}
@@ -85,10 +96,8 @@ function DiscoverContent({ params, mapMode }: { params: { category?: string; q?:
           <Text style={styles.title}>Keşfet</Text>
           <Text style={styles.subtitle}>Binlerce işletme arasından sana uygun olanı bul.</Text>
         </View> : null}
-        {(params.nearby === "1" || sort === "nearest") && !location.position ? <View style={styles.location}><Text style={styles.subtitle}>Yakınlık sıralaması için konumunu paylaşabilir veya şehir seçebilirsin.</Text><LocationAction onGranted={() => setSort("nearest")} /></View> : null}
-        {location.error ? <Text accessibilityRole="alert" style={styles.locationError}>{location.error}</Text> : null}
         {mapVisible ? <View style={styles.map}>
-          {directory.isPending ? <View style={styles.mapLoading}><LoadingState label="Harita hazırlanıyor…" /></View> : <BusinessMap items={businesses} selectedId={selectedId} onSelect={(business) => setSelectedId(business.id)} height={320} />}
+          {directory.isPending && !usingLocation ? <View style={styles.mapLoading}><LoadingState label="Harita hazırlanıyor…" /></View> : <BusinessMap items={businesses} position={browse.nearbyPosition} selectedId={selectedId} onSelect={(business) => setSelectedId(business.id)} height={320} />}
           {selected ? <BusinessCard business={selected} compact /> : null}
           {directory.hasNextPage ? <Text style={styles.mapNote}>Harita yüklenen işletmeleri gösterir. Diğer sonuçlar için listeyi aşağı kaydır.</Text> : null}
         </View> : null}
@@ -101,7 +110,7 @@ function DiscoverContent({ params, mapMode }: { params: { category?: string; q?:
         {directory.isError ? <ErrorState onRetry={() => void directory.refetch()} /> : null}
         </>}
         ListEmptyComponent={!directory.isLoading && !directory.isError && !businesses.length ? (
-          <EmptyState icon="⌕" title="Sonuç bulunamadı" detail="Aramanı genişletebilir veya seçili filtrelerini temizleyebilirsin." action={<AppButton label="Filtreleri temizle" variant="secondary" onPress={resetFilters} />} />
+          <EmptyState icon="⌕" title="Sonuç bulunamadı" detail={usingLocation ? "25 km içinde bu filtrelerle eşleşen işletme yok." : "Aramanı genişletebilir veya seçili filtrelerini temizleyebilirsin."} action={usingLocation ? <AppButton label="Tüm şehirleri göster" variant="secondary" onPress={disableNearby} /> : <AppButton label="Filtreleri temizle" variant="secondary" onPress={resetFilters} />} />
         ) : undefined}
         ListFooterComponent={directory.hasNextPage ? (
           <View style={styles.loadMore}>
@@ -128,7 +137,7 @@ const styles = StyleSheet.create({
   resultTitle: { color: theme.colors.text, fontSize: 20, fontWeight: theme.typography.weight.semibold },
   resultCount: { color: theme.colors.muted, fontSize: 13 },
   list: { paddingHorizontal: 20, paddingBottom: 14 },
-  location: { marginHorizontal: 20, gap: 12, paddingBottom: 16 }, locationError: { color: theme.colors.danger, marginHorizontal: 20, fontSize: 12, paddingBottom: 10 },
+  location: { marginHorizontal: 20, paddingBottom: 10 },
   map: { marginHorizontal: 20, marginTop: 16, gap: 10 }, mapNote: { color: theme.colors.muted, fontSize: 11, lineHeight: 17 },
   mapLoading: { height: 320, borderRadius: 18, justifyContent: "center", backgroundColor: "#F0ECFF" },
   loadMore: { paddingHorizontal: 20 },

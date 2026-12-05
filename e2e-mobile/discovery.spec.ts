@@ -22,25 +22,81 @@ test("price shortcut selects the global price filter", async ({ page }) => {
 test("nearby uses an explicitly requested, approximate synthetic location", async ({ page, context }) => {
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 38.4237, longitude: 27.1428 });
+  await page.addInitScript(() => Object.defineProperty(navigator, "permissions", { configurable: true, value: undefined }));
   await mockApi(page);
   const queries: URL[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/businesses?")) queries.push(new URL(request.url())); });
   await page.goto("/discover?nearby=1");
   expect(queries.some((query) => query.searchParams.has("lat"))).toBe(false);
-  page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Konumumu kullan", exact: true }).click();
   await expect.poll(() => queries.some((query) => query.searchParams.get("sort") === "nearest")).toBeTruthy();
   const located = queries.find((query) => query.searchParams.get("sort") === "nearest")!;
   expect(located.searchParams.get("lat")).toBe("38.42"); expect(located.searchParams.get("lng")).toBe("27.14");
+  await page.getByText("Harita", { exact: true }).click();
+  await expect(page.getByRole("img", { name: "Yaklaşık konumun" })).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Yakınındaki işletmeleri gör", exact: true })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Yakınındaki işletmeleri gör", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Yakınındaki işletmeleri gör", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Konumumu aç", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Konumumu aç", exact: true }).click();
   await page.getByRole("button", { name: "Konumu kapat", exact: true }).click();
   await expect(page.getByRole("button", { name: "En yakın", exact: true })).toHaveCount(0);
   await page.goto("/"); await page.reload();
   await expect(page.getByRole("button", { name: "Konumumu aç", exact: true })).toBeVisible();
+});
+
+test("denied location keeps manual discovery and filters available", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "geolocation", { value: {
+      getCurrentPosition: (_success: unknown, denied: (error: { code: number }) => void) => denied({ code: 1 }),
+    } });
+  });
+  await mockApi(page);
+  await page.goto("/discover?nearby=1");
+  await page.getByRole("button", { name: "Konumumu kullan", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Tarayıcı konum izni kapalı");
+  await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Şehir seçimi:/ })).toBeEnabled();
+});
+
+test("a restored location switches to nearest even when the first render has no coordinates", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 38.4237, longitude: 27.1428 });
+  await page.addInitScript(() => {
+    localStorage.setItem("salonny.location.opt-in.v1", "1");
+    localStorage.setItem("salonny.browse-area.v1", "auto");
+    const getPosition = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+    navigator.geolocation.getCurrentPosition = (success, error, options) => {
+      getPosition((position) => {
+        (window as Window & { releaseNearby?: () => void }).releaseNearby = () => success(position);
+      }, error, options);
+    };
+  });
+  await mockApi(page);
+  await page.goto("/discover?nearby=1");
+  await expect.poll(() => page.evaluate(() => Boolean((window as Window & { releaseNearby?: () => void }).releaseNearby))).toBe(true);
+  const nearest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return url.pathname === "/api/businesses" && url.searchParams.get("sort") === "nearest" && url.searchParams.get("radius") === "25";
+  });
+  await page.evaluate(() => (window as Window & { releaseNearby?: () => void }).releaseNearby?.());
+  await nearest;
+  await expect(page.getByRole("button", { name: "Konumu kapat", exact: true })).toBeVisible();
+});
+
+test("category tiles show prices from listed services and open the matching directory", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 820 });
+  await mockApi(page);
+  await page.route("http://localhost:3001/api/categories", (route) => route.fulfill({
+    headers: { "Access-Control-Allow-Origin": "*" },
+    json: { categories: [{ id: "kuafor", name: "Kuaför", icon: "scissors", color: "#EEEAFE" }, { id: "nail", name: "Nail", icon: "hand", color: "#EFE5FF" }] },
+  }));
+  await page.goto("/");
+  const hair = page.getByRole("button", { name: "Kuaför kategorisini keşfet" });
+  const nail = page.getByRole("button", { name: "Nail kategorisini keşfet" });
+  await expect(hair).toContainText("₺400’den");
+  await expect(nail).toContainText("İşletmeleri gör");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await hair.click();
+  await expect(page).toHaveURL(/category=kuafor/);
 });
 
 test("map loading is opt-in and list navigation remains available", async ({ page }) => {

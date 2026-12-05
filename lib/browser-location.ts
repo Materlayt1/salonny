@@ -38,18 +38,27 @@ export function createBrowserLocationStore(getNavigator = () => typeof navigator
     const version = generation;
     update({ position: null, status: "loading", error: "" });
     const request = new Promise<boolean>((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => failure(), 12_000);
+      const finish = (value: boolean) => {
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      };
       const failure = (error?: Pick<GeolocationPositionError, "code">) => {
-        if (generation !== version) { resolve(false); return; }
+        if (settled) return;
+        if (generation !== version) { finish(false); return; }
         if (error?.code === 1) clear(true);
         else update({ position: null, status: "error", error: "Konumun belirlenemedi. Yeniden dene veya işletmeleri konumsuz keşfet." });
-        resolve(false);
+        finish(false);
       };
       try {
         geo.getCurrentPosition((value) => {
-          if (generation !== version) { resolve(false); return; }
+          if (settled) return;
+          if (generation !== version) { finish(false); return; }
           const { latitude, longitude } = value.coords;
           if (!acceptPosition(latitude, longitude)) { failure(); return; }
-          resolve(true);
+          finish(true);
         }, failure, { enableHighAccuracy: false, timeout: 10_000, maximumAge });
       } catch { failure(); }
     });

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { areaQuery, browseAreaLabel, resolveBrowseArea, validBrowseSelection, type BrowseSelection } from "@salonny/contracts/browse-area";
 import { authStorage as preferenceStorage } from "@/lib/secure-storage";
 import { useLocation } from "@/providers/location-provider";
@@ -17,6 +17,7 @@ export function useBrowseArea() {
   const state = useContext(Context);
   if (!state) throw new Error("BrowseAreaProvider gerekli");
   const location = useLocation();
-  const area = resolveBrowseArea(state.selection, location.position ? { lat: location.position.latitude, lng: location.position.longitude } : null);
-  return { ...state, area, key: areaQuery(area), label: browseAreaLabel(area), location };
+  const area = useMemo(() => resolveBrowseArea(state.selection, location.position ? { lat: location.position.latitude, lng: location.position.longitude } : null), [state.selection, location.position]);
+  const nearbyPosition = useMemo(() => area.lat !== undefined && area.lng !== undefined ? { lat: area.lat, lng: area.lng } : undefined, [area]);
+  return { ...state, area, nearbyPosition, key: areaQuery(area), label: browseAreaLabel(area), location };
 }

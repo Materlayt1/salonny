@@ -71,6 +71,18 @@ describe("shared browser location", () => {
     const env = environment(); const a = env.store.requestPosition(); env.fail(3); await a;
     const b = env.store.requestPosition(); env.succeed(); expect(await b).toBe(true);
   });
+  it("unblocks retry and ignores a late callback when the browser never settles", async () => {
+    vi.useFakeTimers();
+    const env = environment();
+    const stalled = env.store.requestPosition();
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(await stalled).toBe(false);
+    env.succeed();
+    expect(env.store.getSnapshot()).toMatchObject({ status: "error", position: null });
+    const retry = env.store.requestPosition();
+    env.succeed();
+    expect(await retry).toBe(true);
+  });
   it("rejects invalid coordinates and supports browsers without geolocation", async () => {
     const env = environment(); const request = env.store.requestPosition(); env.succeed(NaN); expect(await request).toBe(false);
     const unavailable = createBrowserLocationStore(() => undefined); expect(await unavailable.requestPosition()).toBe(false);

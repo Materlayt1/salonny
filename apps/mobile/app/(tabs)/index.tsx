@@ -74,7 +74,8 @@ export default function HomeScreen() {
   const city = canonicalCity(browse.selection) ?? "";
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [openNow, setOpenNow] = useState(false);
-  const [sort, setSort] = useState<BusinessFilters["sort"]>("recommended");
+  const [selectedSort, setSort] = useState<BusinessFilters["sort"]>("recommended");
+  const sort = selectedSort === "nearest" && !browse.nearbyPosition ? "recommended" : selectedSort;
   const directoryIsFiltered = Boolean(query.trim() || category || openNow || sort !== "recommended");
   const needsRecommendedRail = directoryIsFiltered && (mapOpen || Boolean(browse.key));
   const showNearby = Boolean(browse.area.radius && location.position);
@@ -83,9 +84,14 @@ export default function HomeScreen() {
   const recommended = useBusinessRail("recommended", { sort: "recommended" }, 10, needsRecommendedRail);
   const nearest = useBusinessRail("nearby", { sort: "nearest" }, 10, showNearby);
   const categories = useCategories();
-  const directory = useBusinessDirectory({ q: query, category, city, open: openNow, sort, ...(sort === "nearest" && location.position ? { lat: location.position.latitude, lng: location.position.longitude } : {}) });
+  const directory = useBusinessDirectory({ q: query, category, open: openNow, sort });
   const filters: BusinessFilters = { category, city, open: openNow, sort };
-  const applyFilters = (values: BusinessFilters) => { setCategory(values.category); browse.select(values.city.trim() || "auto"); setSort(values.sort); setOpenNow(values.open); setFiltersOpen(false); };
+  const applyFilters = (values: BusinessFilters) => {
+    setCategory(values.category);
+    if (values.city !== city) browse.select(values.city || "all");
+    if (!values.city && values.sort === "nearest" && location.position) browse.select("auto");
+    setSort(values.sort); setOpenNow(values.open); setFiltersOpen(false);
+  };
   const resetFilters = () => { setQuery(""); applyFilters({ ...defaultBusinessFilters }); };
   const businesses = useMemo(
     () => directory.data?.pages.flatMap((page) => page.businesses) ?? [],
@@ -96,6 +102,21 @@ export default function HomeScreen() {
     ? recommended.data?.businesses
     : directory.data?.pages[0]?.businesses.slice(0, 10), [directoryIsFiltered, recommended.data, directory.data]);
   const mapSelection = recommendedBusinesses?.find((business) => business.id === mapSelectedId);
+  const categoryPrices = useMemo(() => {
+    const prices = new Map<string, number>();
+    const featured = [
+      ...(popular.data?.businesses ?? []),
+      ...(newest.data?.businesses ?? []),
+      ...(recommendedBusinesses ?? []),
+      ...(showNearby ? nearest.data?.businesses ?? [] : []),
+    ];
+    for (const business of featured) {
+      if (!business.services.length || !Number.isFinite(business.startingPrice) || business.startingPrice <= 0) continue;
+      const key = business.category.toLocaleLowerCase("tr-TR");
+      prices.set(key, Math.min(prices.get(key) ?? Infinity, business.startingPrice));
+    }
+    return prices;
+  }, [popular.data, newest.data, recommendedBusinesses, showNearby, nearest.data]);
   const scopedServices = browse.key ? [...new Map((recommendedBusinesses ?? []).flatMap((business) => business.services).map((service) => [service.name, service])).values()].slice(0, 6) : highlights.data?.services ?? [];
   const scopedReviews = (highlights.data?.reviews ?? []).filter((review) => !browse.key || recommendedBusinesses?.some((business) => business.slug === review.businessSlug));
   const refresh = () => {
@@ -140,27 +161,38 @@ export default function HomeScreen() {
             data={categories.data?.categories ?? []}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.categoryRail}
-            renderItem={({ item }) => (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${item.name} kategorisini keşfet`}
-                onPress={() => {
-                  router.push({ pathname: "/discover", params: { category: item.id } });
-                }}
-                style={styles.categoryCard}
-              >
-                <View style={[styles.categoryIcon, { backgroundColor: categoryPalette(item.icon)[0] }]}><CategoryIcon icon={item.icon} /></View>
-                <Text numberOfLines={2} style={styles.categoryName}>{item.name}</Text>
-              </Pressable>
-            )}
+            renderItem={({ item }) => {
+              const price = categoryPrices.get(item.name.toLocaleLowerCase("tr-TR"));
+              const detail = price === undefined ? "İşletmeleri gör" : `₺${price.toLocaleString("tr-TR")}’den`;
+              const [tint, accent] = categoryPalette(item.icon);
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.name} kategorisini keşfet`}
+                  accessibilityHint={detail}
+                  onPress={() => router.push({ pathname: "/discover", params: { category: item.id } })}
+                  style={({ pressed }) => [styles.categoryCard, pressed && styles.categoryPressed]}
+                >
+                  <LinearGradient colors={[tint, "#FFFDFF"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.categorySurface}>
+                    <View style={styles.categoryTop}>
+                      <View style={styles.categoryIcon}><CategoryIcon icon={item.icon} size={23} /></View>
+                      <ChevronRight size={16} color={accent} />
+                    </View>
+                    <View style={styles.categoryText}>
+                      <Text numberOfLines={2} style={styles.categoryName}>{item.name}</Text>
+                      <Text style={styles.categoryPrice}>{detail}</Text>
+                    </View>
+                  </LinearGradient>
+                </Pressable>
+              );
+            }}
             ItemSeparatorComponent={() => <View style={{ width: 10 }} />}
             showsHorizontalScrollIndicator={false}
           />
         )}
 
         <BusinessRail title={browse.area.radius ? "Sana en yakın işletmeler" : "En popüler işletmeler"} subtitle={browse.area.radius ? "Yalnız 25 km içindeki işletmeler" : `${browse.label} · yüksek puanlı işletmeler`} businesses={(browse.area.radius ? nearest : popular).data?.businesses ?? []} loading={(browse.area.radius ? nearest : popular).isPending} sort={browse.area.radius ? "nearest" : "rating"} />
-        {location.error ? <Text style={styles.locationError}>{location.error}</Text> : null}
-        <View style={styles.mapBlock}><Text style={styles.mapEyebrow}>CANLI KEŞİF HARİTASI</Text><Text style={styles.mapTitle}>Çevrendeki seçenekleri tek bakışta gör.</Text><Text style={styles.heroText}>Gerçek işletme konumları. Bir noktaya dokun, işletmeyi seç ve ayrıntılara geç.</Text>{mapOpen ? <><BusinessMap items={recommendedBusinesses ?? []} selectedId={mapSelectedId} onSelect={(business) => setMapSelectedId(business.id)} height={280} />{mapSelection ? <BusinessCard compact business={mapSelection} /> : null}<AppButton label="Haritada keşfet" variant="secondary" onPress={() => router.push({ pathname: "/discover", params: { map: "1" } })} /></> : <AppButton label="Haritayı aç" variant="secondary" onPress={() => setMapOpen(true)} />}<LocationAction label={location.position ? "Yakınındaki işletmeleri gör" : "Konumumu aç"} onGranted={() => router.push({ pathname: "/discover", params: { nearby: "1", map: "1" } })} /></View>
+        <View style={styles.mapBlock}><Text style={styles.mapEyebrow}>CANLI KEŞİF HARİTASI</Text><Text style={styles.mapTitle}>Çevrendeki seçenekleri tek bakışta gör.</Text><Text style={styles.heroText}>Gerçek işletme konumları. Bir noktaya dokun, işletmeyi seç ve ayrıntılara geç.</Text>{mapOpen ? <><BusinessMap items={recommendedBusinesses ?? []} position={browse.nearbyPosition} selectedId={mapSelectedId} onSelect={(business) => setMapSelectedId(business.id)} height={280} />{mapSelection ? <BusinessCard compact business={mapSelection} /> : null}<AppButton label="Haritada keşfet" variant="secondary" onPress={() => router.push({ pathname: "/discover", params: { map: "1" } })} /></> : <AppButton label="Haritayı aç" variant="secondary" onPress={() => setMapOpen(true)} />}<LocationAction label={location.position ? "Yakınındaki işletmeleri gör" : "Konumumu aç"} onGranted={() => { browse.select("auto"); router.push({ pathname: "/discover", params: { nearby: "1", map: "1" } }); }} /></View>
         {scopedServices.length ? <View><SectionHeader title="Popüler hizmet ve kategoriler" subtitle="Aradığın hizmete doğrudan ulaş" /><View style={styles.serviceGrid}>{scopedServices.map((service) => <Pressable accessibilityRole="button" key={service.name} style={styles.serviceTile} onPress={() => router.push({ pathname: "/discover", params: { q: service.name } })}><Text style={styles.serviceName}>{service.name}</Text><Text style={styles.servicePrice}>{service.price.toLocaleString("tr-TR")} TL&apos;den başlayan</Text><ChevronRight size={17} color={theme.colors.primary} /></Pressable>)}</View></View> : null}
         <BusinessRail title="Yeni eklenen işletmeler" subtitle="Platforma yeni katılanları keşfet" businesses={newest.data?.businesses ?? []} loading={newest.isPending} sort="newest" />
         <BusinessRail title="En yüksek puanlılar" subtitle="Doğrulanmış değerlendirmelerde öne çıkanlar" businesses={(popular.data?.businesses ?? []).filter((business) => business.reviews > 0)} loading={popular.isPending} sort="rating" />
@@ -213,13 +245,18 @@ const styles = StyleSheet.create({
   heroSearchText: { color: theme.colors.text, fontSize: 11, flex: 1, paddingVertical: 12 },
   searchButton: { backgroundColor: theme.colors.primary, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 8 }, searchButtonText: { color: "#fff", fontWeight: "600", fontSize: 12 },
   shortcuts: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }, shortcut: { width: "48%", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 40, borderWidth: 1, borderColor: "#E8E2F6", backgroundColor: "#fff", borderRadius: 10 }, shortcutText: { color: theme.colors.text, fontSize: 11, fontWeight: "500" },
-  categoryRail: { paddingHorizontal: 20, paddingBottom: 4 },
-  categoryCard: { alignItems: "center", gap: 8, width: 70 },
-  categoryIcon: { width: 58, height: 58, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  categoryName: { color: theme.colors.text, fontSize: 11, fontWeight: "500", textAlign: "center" },
+  categoryRail: { paddingHorizontal: 20, paddingBottom: 8 },
+  categoryCard: { width: 132, borderRadius: 17, overflow: "hidden", borderWidth: 1, borderColor: "#E8E0F5" },
+  categoryPressed: { opacity: 0.85 },
+  categorySurface: { flex: 1, minHeight: 120, justifyContent: "space-between", gap: 10, padding: 11 },
+  categoryTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  categoryIcon: { width: 39, height: 39, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.72)" },
+  categoryText: { gap: 4 },
+  categoryName: { color: theme.colors.text, fontSize: 14, fontWeight: "600" },
+  categoryPrice: { color: "#554469", fontSize: 11, fontWeight: "500" },
   railHeading: { flexDirection: "row", alignItems: "center" }, seeAll: { flexDirection: "row", alignItems: "center", paddingRight: 20, paddingTop: 10, gap: 3 }, seeAllText: { color: theme.colors.primary, fontSize: 11, fontWeight: "600" },
   rail: { paddingHorizontal: 20, paddingBottom: 8 },
-  mapBlock: { margin: 20, padding: 18, gap: 12, borderRadius: 24, backgroundColor: "#F7F5FF", borderWidth: 1, borderColor: "#E8E2F6" }, mapEyebrow: { color: theme.colors.primary, fontSize: 10, fontWeight: theme.typography.weight.semibold, letterSpacing: 1 }, mapTitle: { color: theme.colors.text, fontSize: 22, fontWeight: theme.typography.weight.semibold, letterSpacing: -0.5 }, locationError: { color: theme.colors.danger, fontSize: 12, marginHorizontal: 20 },
+  mapBlock: { margin: 20, padding: 18, gap: 12, borderRadius: 24, backgroundColor: "#F7F5FF", borderWidth: 1, borderColor: "#E8E2F6" }, mapEyebrow: { color: theme.colors.primary, fontSize: 10, fontWeight: theme.typography.weight.semibold, letterSpacing: 1 }, mapTitle: { color: theme.colors.text, fontSize: 22, fontWeight: theme.typography.weight.semibold, letterSpacing: -0.5 },
   serviceGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginHorizontal: 20 }, serviceTile: { width: "48%", padding: 16, gap: 8, backgroundColor: "#FAF9FF", borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border }, serviceName: { color: theme.colors.text, fontSize: 13, fontWeight: "600" }, servicePrice: { color: theme.colors.muted, fontSize: 11 }, reviewCard: { borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, padding: 20, gap: 12, backgroundColor: "#fff" }, reviewVerified: { color: theme.colors.success, fontSize: 10, fontWeight: "600" }, reviewStars: { color: "#E5A100", fontSize: 14 }, reviewComment: { color: theme.colors.text, fontSize: 13, lineHeight: 21, minHeight: 42 },
   directoryHeader: { marginTop: 10 },
   filterSummary: { marginHorizontal: 20, padding: 12, backgroundColor: "#FBFAFF", borderRadius: 12, flexDirection: "row", gap: 12, alignItems: "center" }, summaryText: { flex: 1, color: theme.colors.muted, fontSize: 12, lineHeight: 19 },
