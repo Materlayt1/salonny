@@ -59,13 +59,27 @@ test("discovery toolbar remains available after scrolling", async ({ page }) => 
   await expect(page.getByLabel("İşletme veya hizmet ara")).toBeInViewport();
 });
 
-test("cards have readable metadata and a large favorite hit region", async ({ page }) => {
-  await mockApi(page); await page.goto("/discover");
+test("cards keep the time shortcut compact and tappable beside the price at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await mockApi(page);
+  await page.goto("/discover?map=0");
   const favorite = page.getByRole("button", { name: "Test salonu favorilere ekle", exact: true });
   await favorite.scrollIntoViewIfNeeded();
-  const box = await favorite.boundingBox(); expect(box!.width).toBeGreaterThanOrEqual(48); expect(box!.height).toBeGreaterThanOrEqual(48);
+  const favoriteBox = (await favorite.boundingBox())!;
+  expect(favoriteBox.width).toBeGreaterThanOrEqual(48);
+  expect(favoriteBox.height).toBeGreaterThanOrEqual(48);
   await expect(page.getByText("Bornova", { exact: true })).toHaveCSS("font-size", "12px");
-  await expect(page.getByText("Uygun saatleri gör", { exact: true })).toHaveCSS("font-size", "12px");
+
+  const shortcut = page.getByRole("button", { name: "Test salonu için saat seç", exact: true });
+  await expect(shortcut).toHaveText("Saat seç");
+  const buttonBox = (await shortcut.boundingBox())!;
+  const cardBox = (await page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true }).boundingBox())!;
+  const priceBox = (await page.getByText(/^400\s*₺\+$/).boundingBox())!;
+  expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+  expect(buttonBox.width).toBeLessThan(cardBox.width / 2);
+  expect(buttonBox.x).toBeGreaterThan(priceBox.x + priceBox.width);
+  expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+  expect(priceBox.y + priceBox.height / 2).toBeCloseTo(buttonBox.y + buttonBox.height / 2, 0);
 });
 
 test("loading results uses honest static card placeholders", async ({ page }) => {

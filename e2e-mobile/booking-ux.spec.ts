@@ -31,7 +31,7 @@ test("a directory card opens times before login and restores the chosen time aft
     if (new URL(request.url()).pathname === "/api/availability") availabilityRequests.push(request.url());
   });
   await page.goto("/discover?map=0");
-  await page.getByRole("button", { name: `${business.name} uygun saatlerini gör` }).click();
+  await page.getByRole("button", { name: `${business.name} için saat seç` }).click();
   await expect(page.getByRole("heading", { name: "Sana uygun saati seç" })).toBeVisible();
   await page.getByRole("button", { name: /^\d{2}:\d{2}$/ }).click();
   await expect(page.getByLabel("Telefon", { exact: true })).toHaveCount(0);
