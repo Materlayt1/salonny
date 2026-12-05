@@ -27,7 +27,7 @@ export function BusinessCard({ business, compact = false }: { business: Business
         style={({ pressed }) => [styles.cardContent, pressed && styles.pressed]}
       >
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={[StyleSheet.absoluteFill, styles.backdrop]}>
-          {business.cardPhoto ? <Image testID="business-card-photo" source={{ uri: business.cardPhoto }} style={styles.backdropPhoto} /> : null}
+          {business.cardPhoto ? <Image alt="" testID="business-card-photo" source={{ uri: business.cardPhoto }} style={styles.backdropPhoto} /> : null}
           <LinearGradient
             colors={["#FFFDFE", "#FCF9FF", "#F8F2FFF2", "#F2E8FCC2", "#DFCEF67A"]}
             locations={[0, 0.34, 0.56, 0.78, 1]}
