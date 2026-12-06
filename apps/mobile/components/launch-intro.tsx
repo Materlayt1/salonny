@@ -18,7 +18,7 @@ export function LaunchIntro({ onFinish }: { onFinish: () => void }) {
     let frame = 0;
     const timeline = Animated.timing(time, {
       toValue: launchMotion.duration,
-      duration: launchMotion.duration,
+      duration: Math.round(launchMotion.duration * 0.75),
       easing: Easing.linear,
       isInteraction: false,
       useNativeDriver: Platform.OS !== "web",

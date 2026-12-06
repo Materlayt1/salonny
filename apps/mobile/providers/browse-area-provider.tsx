@@ -1,8 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
-import { areaQuery, browseAreaLabel, resolveBrowseArea, validBrowseSelection, type BrowseSelection } from "@salonny/contracts/browse-area";
+import { areaQuery, BROWSE_AREA_PREFERENCE_KEY as storageKey, browseAreaLabel, resolveBrowseArea, validBrowseSelection, type BrowseSelection } from "@salonny/contracts/browse-area";
 import { authStorage as preferenceStorage } from "@/lib/secure-storage";
 import { useLocation } from "@/providers/location-provider";
-const storageKey = "salonny.browse-area.v1";
 type State = { selection: BrowseSelection; select: (value: string) => void; ready: boolean };
 const Context = createContext<State | null>(null);
 export function BrowseAreaProvider({ children }: PropsWithChildren) {

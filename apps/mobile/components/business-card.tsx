@@ -1,6 +1,7 @@
 import type { Business } from "@salonny/contracts";
 import { router } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { memo } from "react";
+import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { theme } from "@/constants/theme";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +10,9 @@ import { useAuth } from "@/providers/auth-provider";
 import { getSessionSummary, setFavorite } from "@/lib/api";
 import { Alert } from "@/lib/alert";
 
-export function BusinessCard({ business, compact = false }: { business: Business; compact?: boolean }) {
+const resizeMethod = Platform.OS === "android" ? "resize" : undefined;
+
+export const BusinessCard = memo(function BusinessCard({ business, compact = false }: { business: Business; compact?: boolean }) {
   const { width } = useWindowDimensions();
   const { user, session } = useAuth();
   const queryClient = useQueryClient();
@@ -27,7 +30,7 @@ export function BusinessCard({ business, compact = false }: { business: Business
         style={({ pressed }) => [styles.cardContent, pressed && styles.pressed]}
       >
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={[StyleSheet.absoluteFill, styles.backdrop]}>
-          {business.cardPhoto ? <Image alt="" testID="business-card-photo" source={{ uri: business.cardPhoto }} style={styles.backdropPhoto} /> : null}
+          {business.cardPhoto ? <Image alt="" testID="business-card-photo" source={{ uri: business.cardPhoto }} resizeMethod={resizeMethod} style={styles.backdropPhoto} /> : null}
           <LinearGradient
             colors={["#FFFDFE", "#FCF9FF", "#F8F2FFF2", "#F2E8FCC2", "#DFCEF67A"]}
             locations={[0, 0.34, 0.56, 0.78, 1]}
@@ -37,7 +40,7 @@ export function BusinessCard({ business, compact = false }: { business: Business
           />
         </View>
         <View style={styles.cover}>
-          <Image alt={`${business.name} kapak fotoğrafı`} source={{ uri: business.image }} style={styles.image} />
+          <Image alt={`${business.name} kapak fotoğrafı`} source={{ uri: business.image }} resizeMethod={resizeMethod} style={styles.image} />
           {business.sponsored ? <Text style={styles.sponsored}>Sponsorlu</Text> : null}
         </View>
         <View style={styles.body}>
@@ -70,7 +73,7 @@ export function BusinessCard({ business, compact = false }: { business: Business
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

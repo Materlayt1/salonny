@@ -2,8 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { authStorage as preferenceStorage } from "@/lib/secure-storage";
 import { canRestoreForegroundLocation, readForegroundLocation } from "@/lib/foreground-location";
 import { ForegroundLocationError, locationUnavailable } from "@/lib/foreground-location-error";
-import { resolveBrowseArea } from "@salonny/contracts/browse-area";
-const consentKey = "salonny.location.opt-in.v1";
+import { LOCATION_OPT_IN_KEY as consentKey, resolveBrowseArea } from "@salonny/contracts/browse-area";
 type Position = { latitude: number; longitude: number };
 type State = { position: Position | null; busy: boolean; error: string; canOpenSettings: boolean; requestPosition: () => Promise<boolean>; clearPosition: () => void };
 const Context = createContext<State | null>(null);

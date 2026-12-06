@@ -1,6 +1,6 @@
 import type { Business } from "@salonny/contracts";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type ListRenderItemInfo,
 } from "react-native";
 import { AppButton, BrandHeader, EmptyState, ErrorState, LoadingState, Screen, SectionHeader } from "@/components/app-ui";
 import { BusinessCard } from "@/components/business-card";
@@ -22,7 +23,7 @@ import { NotificationBell } from "@/components/notification-bell";
 import { CategoryIcon, categoryPalette } from "@/components/category-icon";
 import { useQuery } from "@tanstack/react-query";
 import { getHomeHighlights, type BusinessQuery } from "@/lib/api";
-import { BusinessMap } from "@/components/business-map";
+import { DeferredBusinessMap } from "@/components/deferred-business-map";
 import { LocationAction } from "@/components/location-action";
 import { useLocation } from "@/providers/location-provider";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -32,6 +33,10 @@ import { BusinessListSkeleton } from "@/components/business-list-skeleton";
 import { BrowseAreaSelector } from "@/components/browse-area-selector";
 import { useBrowseArea } from "@/providers/browse-area-provider";
 import { canonicalCity } from "@salonny/contracts/browse-area";
+
+const emptyBusinesses: Business[] = [];
+const keyBusiness = (item: Business) => item.id;
+const renderRailBusiness = ({ item }: ListRenderItemInfo<Business>) => <BusinessCard business={item} compact />;
 
 function BusinessRail({ title, subtitle, businesses, sort = "recommended", loading = false }: {
   title: string;
@@ -48,8 +53,11 @@ function BusinessRail({ title, subtitle, businesses, sort = "recommended", loadi
       <FlatList
         horizontal
         data={businesses}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <BusinessCard business={item} compact />}
+        keyExtractor={keyBusiness}
+        renderItem={renderRailBusiness}
+        initialNumToRender={3}
+        maxToRenderPerBatch={3}
+        windowSize={5}
         contentContainerStyle={styles.rail}
         ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
         showsHorizontalScrollIndicator={false}
@@ -68,23 +76,24 @@ export default function HomeScreen() {
   const [mapOpen, setMapOpen] = useState(false);
   const [mapSelectedId, setMapSelectedId] = useState("");
   const location = useLocation();
-  const highlights = useQuery({ queryKey: ["home-highlights"], queryFn: getHomeHighlights });
   const [category, setCategory] = useState("");
   const browse = useBrowseArea();
   const city = canonicalCity(browse.selection) ?? "";
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [openNow, setOpenNow] = useState(false);
-  const [selectedSort, setSort] = useState<BusinessFilters["sort"]>("recommended");
-  const sort = selectedSort === "nearest" && !browse.nearbyPosition ? "recommended" : selectedSort;
-  const directoryIsFiltered = Boolean(query.trim() || category || openNow || sort !== "recommended");
-  const needsRecommendedRail = directoryIsFiltered && (mapOpen || Boolean(browse.key));
-  const showNearby = Boolean(browse.area.radius && location.position);
-  const popular = useBusinessRail("popular", { sort: "rating" }, 10);
-  const newest = useBusinessRail("newest", { sort: "newest" }, 10);
-  const recommended = useBusinessRail("recommended", { sort: "recommended" }, 10, needsRecommendedRail);
-  const nearest = useBusinessRail("nearby", { sort: "nearest" }, 10, showNearby);
+  const [selectedSort, setSort] = useState<BusinessFilters["sort"]>();
+  const featuredSort = browse.area.radius ? "nearest" : "recommended";
+  const sort = selectedSort === "nearest" && !browse.nearbyPosition ? "recommended" : selectedSort ?? featuredSort;
+  const equivalentSort = sort === "rating" ? "recommended" : sort;
+  const directoryIsFiltered = Boolean(query.trim() || category || openNow || equivalentSort !== featuredSort);
+  const featured = useBusinessDirectory({ sort: featuredSort });
+  const featuredReady = featured.isSuccess || featured.isError;
+  const newest = useBusinessRail("newest", { sort: "newest" }, 10, featuredReady);
+  const nearbyRating = useBusinessRail("nearby-rating", { sort: "rating" }, 10, featuredReady && Boolean(browse.area.radius));
+  const highlights = useQuery({ queryKey: ["home-highlights"], queryFn: getHomeHighlights, enabled: featuredReady });
   const categories = useCategories();
-  const directory = useBusinessDirectory({ q: query, category, open: openNow, sort });
+  const filtered = useBusinessDirectory({ q: query, category, open: openNow, sort }, directoryIsFiltered);
+  const directory = directoryIsFiltered ? filtered : featured;
   const filters: BusinessFilters = { category, city, open: openNow, sort };
   const applyFilters = (values: BusinessFilters) => {
     setCategory(values.category);
@@ -94,41 +103,36 @@ export default function HomeScreen() {
   };
   const resetFilters = () => { setQuery(""); applyFilters({ ...defaultBusinessFilters }); };
   const businesses = useMemo(
-    () => directory.data?.pages.flatMap((page) => page.businesses) ?? [],
+    () => directory.data?.pages.flatMap((page) => page.businesses) ?? emptyBusinesses,
     [directory.data],
   );
-  const refreshing = popular.isRefetching || newest.isRefetching || directory.isRefetching;
-  const recommendedBusinesses = useMemo(() => directoryIsFiltered
-    ? recommended.data?.businesses
-    : directory.data?.pages[0]?.businesses.slice(0, 10), [directoryIsFiltered, recommended.data, directory.data]);
-  const mapSelection = recommendedBusinesses?.find((business) => business.id === mapSelectedId);
+  const refreshing = featured.isRefetching || newest.isRefetching || directory.isRefetching;
+  const featuredBusinesses = useMemo(() => featured.data?.pages[0]?.businesses.slice(0, 10) ?? emptyBusinesses, [featured.data]);
+  const ratedBusinesses = useMemo(() => (browse.area.radius ? nearbyRating.data?.businesses ?? emptyBusinesses : featuredBusinesses)
+    .filter((business) => business.reviews > 0), [browse.area.radius, featuredBusinesses, nearbyRating.data]);
+  const mapSelection = featuredBusinesses.find((business) => business.id === mapSelectedId);
+  const renderDirectoryBusiness = useCallback(({ item }: ListRenderItemInfo<Business>) => <View style={styles.directoryItem}><BusinessCard business={item} /></View>, []);
   const categoryPrices = useMemo(() => {
     const prices = new Map<string, number>();
-    const featured = [
-      ...(popular.data?.businesses ?? []),
-      ...(newest.data?.businesses ?? []),
-      ...(recommendedBusinesses ?? []),
-      ...(showNearby ? nearest.data?.businesses ?? [] : []),
-    ];
-    for (const business of featured) {
+    for (const business of [...featuredBusinesses, ...ratedBusinesses, ...(newest.data?.businesses ?? [])]) {
       if (!business.services.length || !Number.isFinite(business.startingPrice) || business.startingPrice <= 0) continue;
       const key = business.category.toLocaleLowerCase("tr-TR");
       prices.set(key, Math.min(prices.get(key) ?? Infinity, business.startingPrice));
     }
     return prices;
-  }, [popular.data, newest.data, recommendedBusinesses, showNearby, nearest.data]);
-  const scopedServices = browse.key ? [...new Map((recommendedBusinesses ?? []).flatMap((business) => business.services).map((service) => [service.name, service])).values()].slice(0, 6) : highlights.data?.services ?? [];
-  const scopedReviews = (highlights.data?.reviews ?? []).filter((review) => !browse.key || recommendedBusinesses?.some((business) => business.slug === review.businessSlug));
+  }, [featuredBusinesses, newest.data, ratedBusinesses]);
+  const scopedServices = browse.key ? [...new Map(featuredBusinesses.flatMap((business) => business.services).map((service) => [service.name, service])).values()].slice(0, 6) : highlights.data?.services ?? [];
+  const scopedReviews = (highlights.data?.reviews ?? []).filter((review) => !browse.key || featuredBusinesses.some((business) => business.slug === review.businessSlug));
   const refresh = () => {
-    void Promise.all([popular.refetch(), newest.refetch(), ...(needsRecommendedRail ? [recommended.refetch()] : []), highlights.refetch(), ...(showNearby ? [nearest.refetch()] : []), categories.refetch(), directory.refetch()]);
+    void Promise.all([featured.refetch(), newest.refetch(), highlights.refetch(), categories.refetch(), ...(browse.area.radius ? [nearbyRating.refetch()] : []), ...(directoryIsFiltered ? [filtered.refetch()] : [])]);
   };
 
   return (
     <Screen>
       <FlatList
         data={businesses}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <View style={styles.directoryItem}><BusinessCard business={item} /></View>}
+        keyExtractor={keyBusiness}
+        renderItem={renderDirectoryBusiness}
         initialNumToRender={4}
         maxToRenderPerBatch={6}
         windowSize={7}
@@ -154,10 +158,16 @@ export default function HomeScreen() {
           <View style={styles.shortcuts}><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { nearby: "1" } })} style={styles.shortcut}><Search size={16} color={theme.colors.primary} /><Text style={styles.shortcutText}>Yakınımdakiler</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { open: "1" } })} style={styles.shortcut}><Clock3 size={16} color={theme.colors.primary} /><Text style={styles.shortcutText}>Şu an açık</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { sort: "rating" } })} style={styles.shortcut}><Star size={16} color={theme.colors.primary} /><Text style={styles.shortcutText}>En yüksek puan</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/discover", params: { sort: "price" } })} style={styles.shortcut}><Sparkles size={16} color={theme.colors.primary} /><Text style={styles.shortcutText}>Uygun fiyat</Text></Pressable></View>
         </LinearGradient>
 
+        <BusinessRail title={browse.area.radius ? "Sana en yakın işletmeler" : "En popüler işletmeler"} subtitle={browse.area.radius ? "Yalnız 25 km içindeki işletmeler" : `${browse.label} · yüksek puanlı işletmeler`} businesses={featuredBusinesses} loading={featured.isPending} sort={browse.area.radius ? "nearest" : "rating"} />
+        {featured.isError && !featured.data ? <ErrorState onRetry={() => void featured.refetch()} /> : null}
+
         <SectionHeader title="Kategoriler" subtitle="Aradığın hizmete hızlıca ulaş" />
         {categories.isLoading ? <LoadingState label="Kategoriler hazırlanıyor..." /> : (
           <FlatList
             horizontal
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            windowSize={5}
             data={categories.data?.categories ?? []}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.categoryRail}
@@ -191,11 +201,10 @@ export default function HomeScreen() {
           />
         )}
 
-        <BusinessRail title={browse.area.radius ? "Sana en yakın işletmeler" : "En popüler işletmeler"} subtitle={browse.area.radius ? "Yalnız 25 km içindeki işletmeler" : `${browse.label} · yüksek puanlı işletmeler`} businesses={(browse.area.radius ? nearest : popular).data?.businesses ?? []} loading={(browse.area.radius ? nearest : popular).isPending} sort={browse.area.radius ? "nearest" : "rating"} />
-        <View style={styles.mapBlock}><Text style={styles.mapEyebrow}>CANLI KEŞİF HARİTASI</Text><Text style={styles.mapTitle}>Çevrendeki seçenekleri tek bakışta gör.</Text><Text style={styles.heroText}>Gerçek işletme konumları. Bir noktaya dokun, işletmeyi seç ve ayrıntılara geç.</Text>{mapOpen ? <><BusinessMap items={recommendedBusinesses ?? []} position={browse.nearbyPosition} selectedId={mapSelectedId} onSelect={(business) => setMapSelectedId(business.id)} height={280} />{mapSelection ? <BusinessCard compact business={mapSelection} /> : null}<AppButton label="Haritada keşfet" variant="secondary" onPress={() => router.push({ pathname: "/discover", params: { map: "1" } })} /></> : <AppButton label="Haritayı aç" variant="secondary" onPress={() => setMapOpen(true)} />}<LocationAction label={location.position ? "Yakınındaki işletmeleri gör" : "Konumumu aç"} onGranted={() => { browse.select("auto"); router.push({ pathname: "/discover", params: { nearby: "1", map: "1" } }); }} /></View>
+        <View style={styles.mapBlock}><Text style={styles.mapEyebrow}>CANLI KEŞİF HARİTASI</Text><Text style={styles.mapTitle}>Çevrendeki seçenekleri tek bakışta gör.</Text><Text style={styles.heroText}>Gerçek işletme konumları. Bir noktaya dokun, işletmeyi seç ve ayrıntılara geç.</Text>{mapOpen ? <><DeferredBusinessMap items={featuredBusinesses} position={browse.nearbyPosition} selectedId={mapSelectedId} onSelect={(business) => setMapSelectedId(business.id)} height={280} />{mapSelection ? <BusinessCard compact business={mapSelection} /> : null}<AppButton label="Haritada keşfet" variant="secondary" onPress={() => router.push({ pathname: "/discover", params: { map: "1" } })} /></> : <AppButton label="Haritayı aç" variant="secondary" onPress={() => setMapOpen(true)} />}<LocationAction label={location.position ? "Yakınındaki işletmeleri gör" : "Konumumu aç"} onGranted={() => { browse.select("auto"); router.push({ pathname: "/discover", params: { nearby: "1", map: "1" } }); }} /></View>
         {scopedServices.length ? <View><SectionHeader title="Popüler hizmet ve kategoriler" subtitle="Aradığın hizmete doğrudan ulaş" /><View style={styles.serviceGrid}>{scopedServices.map((service) => <Pressable accessibilityRole="button" key={service.name} style={styles.serviceTile} onPress={() => router.push({ pathname: "/discover", params: { q: service.name } })}><Text style={styles.serviceName}>{service.name}</Text><Text style={styles.servicePrice}>{service.price.toLocaleString("tr-TR")} TL&apos;den başlayan</Text><ChevronRight size={17} color={theme.colors.primary} /></Pressable>)}</View></View> : null}
-        <BusinessRail title="Yeni eklenen işletmeler" subtitle="Platforma yeni katılanları keşfet" businesses={newest.data?.businesses ?? []} loading={newest.isPending} sort="newest" />
-        <BusinessRail title="En yüksek puanlılar" subtitle="Doğrulanmış değerlendirmelerde öne çıkanlar" businesses={(popular.data?.businesses ?? []).filter((business) => business.reviews > 0)} loading={popular.isPending} sort="rating" />
+        <BusinessRail title="Yeni eklenen işletmeler" subtitle="Platforma yeni katılanları keşfet" businesses={newest.data?.businesses ?? emptyBusinesses} loading={newest.isLoading} sort="newest" />
+        <BusinessRail title="En yüksek puanlılar" subtitle="Doğrulanmış değerlendirmelerde öne çıkanlar" businesses={ratedBusinesses} sort="rating" />
         {scopedReviews.length ? <View>
           <SectionHeader title="Müşteriler ne diyor?" subtitle="Tamamlanan randevulardan gelen gerçek değerlendirmeler" />
           <FlatList horizontal data={scopedReviews} keyExtractor={(review) => review.id} showsHorizontalScrollIndicator={false}
@@ -212,7 +221,7 @@ export default function HomeScreen() {
         </View>
 
         {directory.isLoading ? <BusinessListSkeleton /> : null}
-        {directory.isError ? <ErrorState onRetry={() => void directory.refetch()} /> : null}
+        {directoryIsFiltered && directory.isError ? <ErrorState onRetry={() => void directory.refetch()} /> : null}
         </>}
         ListEmptyComponent={!directory.isLoading && !directory.isError ? <EmptyState title="Sonuç bulunamadı" detail="Aramanı genişletebilir veya filtreleri temizleyebilirsin." action={<AppButton label="Filtreleri temizle" variant="secondary" onPress={resetFilters} />} /> : undefined}
         ListFooterComponent={directory.hasNextPage ? (

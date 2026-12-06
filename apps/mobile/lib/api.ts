@@ -12,10 +12,20 @@ import { defaultNotificationFilters, notificationQuery, parseNotificationPage, p
 
 type ApiErrorPayload = { error?: string; code?: string };
 
+type ParsedApiResponse = { ok: boolean; status: number; body: unknown };
+type DirectoryPrefetch = { path: string; startedAt: number; response: Promise<ParsedApiResponse | null> };
+type DirectoryWindow = Window & { salonnyDirectoryPrefetch?: DirectoryPrefetch };
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
+}
+
+function readResponse<T>({ ok, status, body }: ParsedApiResponse): T {
+  const payload = body as T & ApiErrorPayload;
+  if (!ok) throw new ApiError(payload?.error ?? "İşlem tamamlanamadı.", status, payload?.code);
+  return payload;
 }
 
 export async function requestJson<T>(
@@ -40,11 +50,7 @@ export async function requestJson<T>(
     },
     signal: cancellation.signal,
   });
-  const payload = await response.json().catch(() => ({})) as T & ApiErrorPayload;
-  if (!response.ok) {
-    throw new ApiError(payload.error ?? "İşlem tamamlanamadı.", response.status, payload.code);
-  }
-  return payload;
+  return readResponse<T>({ ok: response.ok, status: response.status, body: await response.json().catch(() => ({})) });
   } finally { clearTimeout(timeout); init.signal?.removeEventListener("abort", abort); }
 }
 
@@ -80,7 +86,16 @@ export async function listBusinesses(query: BusinessQuery = {}, signal?: AbortSi
     if (value === undefined || value === "" || value === false) return;
     params.set(key, value === true ? "1" : String(value));
   });
-  const data = await requestJson<MarketplacePage>(`/api/businesses?${params}`, { signal });
+  const path = `/api/businesses?${params}`;
+  const browser = typeof window !== "undefined" ? window as DirectoryWindow : undefined;
+  const prepared = browser?.salonnyDirectoryPrefetch;
+  let response: ParsedApiResponse | null = null;
+  if (browser && prepared?.path === path && config.apiUrl === browser.location.origin) {
+    delete browser.salonnyDirectoryPrefetch;
+    if (Date.now() - prepared.startedAt < 10_000 && !signal?.aborted) response = await prepared.response;
+  }
+  if (signal?.aborted) throw new Error("Request aborted");
+  const data = response ? readResponse<MarketplacePage>(response) : await requestJson<MarketplacePage>(path, { signal });
   return { ...data, businesses: data.businesses.map(normalizeBusiness) };
 }
 

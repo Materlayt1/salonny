@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useEffect, useState } from "react";
 import { ApiError, getBusiness, listBusinesses, listCategories, type BusinessQuery } from "@/lib/api";
 import { useBrowseArea } from "@/providers/browse-area-provider";
-import { businessInArea, type BrowseArea } from "@salonny/contracts/browse-area";
+import { businessInArea, DIRECTORY_PAGE_SIZE, type BrowseArea } from "@salonny/contracts/browse-area";
 
 function withArea(query: BusinessQuery, area: BrowseArea) {
   const scoped = { ...query, ...area, city: area.city };
@@ -10,8 +10,6 @@ function withArea(query: BusinessQuery, area: BrowseArea) {
   if (scoped.sort === "nearest" && area.lat === undefined) scoped.sort = "recommended";
   return scoped;
 }
-
-const pageSize = 12;
 
 function useDebounced(value: string | undefined) {
   const search = value?.trim() ?? "";
@@ -38,21 +36,28 @@ export function useBusinessRail(
   });
 }
 
-export function useBusinessDirectory(query: Omit<BusinessQuery, "offset" | "limit">) {
+export function useBusinessDirectory(query: Omit<BusinessQuery, "offset" | "limit">, enabled = true) {
   const browse = useBrowseArea();
   // Typed search is debounced; sheet filters apply together, without an old-city request.
-  const settled = withArea({ ...query, q: useDebounced(query.q) }, browse.area);
+  const settled = withArea({
+    ...query,
+    q: useDebounced(query.q) || undefined,
+    category: query.category || undefined,
+    open: query.open || undefined,
+    // Both sorts use rating, then review count, on the server.
+    sort: query.sort === "rating" ? "recommended" : query.sort ?? "recommended",
+  }, browse.area);
   return useInfiniteQuery({
     queryKey: ["business-directory", settled],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => { const result = await listBusinesses({
-      ...settled,
       offset: pageParam,
-      limit: pageSize,
+      limit: DIRECTORY_PAGE_SIZE,
+      ...settled,
     }, signal); return { ...result, businesses: result.businesses.filter((business) => businessInArea(business, browse.area)) }; },
-    enabled: browse.ready,
+    enabled: enabled && browse.ready,
     getNextPageParam: (lastPage, pages) =>
-      lastPage.hasMore ? pages.length * pageSize : undefined,
+      lastPage.hasMore ? pages.length * DIRECTORY_PAGE_SIZE : undefined,
   });
 }
 

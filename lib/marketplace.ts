@@ -265,7 +265,7 @@ export async function listMarketplaceBusinessPage(
     category: options.category?.trim().slice(0, 80) || undefined,
     city: options.city?.trim().slice(0, 80) || undefined,
     openNow: Boolean(options.openNow),
-    sort: options.sort ?? "recommended",
+    sort: options.sort === "rating" ? "recommended" : options.sort ?? "recommended",
     latitude: options.latitude === undefined ? undefined : Math.round(options.latitude * 100) / 100,
     longitude: options.longitude === undefined ? undefined : Math.round(options.longitude * 100) / 100,
     radiusKm: options.radiusKm,

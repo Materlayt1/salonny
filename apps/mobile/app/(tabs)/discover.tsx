@@ -7,13 +7,15 @@ import {
   Text,
   Pressable,
   View,
+  type ListRenderItemInfo,
 } from "react-native";
+import type { Business } from "@salonny/contracts";
 import { AppButton, BrandHeader, Chip, EmptyState, ErrorState, LoadingState, Screen } from "@/components/app-ui";
 import { BusinessCard } from "@/components/business-card";
 import { theme } from "@/constants/theme";
 import { useBusinessDirectory, useCategories } from "@/hooks/use-marketplace";
 import type { BusinessQuery } from "@/lib/api";
-import { BusinessMap } from "@/components/business-map";
+import { DeferredBusinessMap } from "@/components/deferred-business-map";
 import { LocationAction } from "@/components/location-action";
 import { useLocation } from "@/providers/location-provider";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -23,6 +25,10 @@ import { BusinessListSkeleton } from "@/components/business-list-skeleton";
 import { BrowseAreaSelector } from "@/components/browse-area-selector";
 import { useBrowseArea } from "@/providers/browse-area-provider";
 import { canonicalCity } from "@salonny/contracts/browse-area";
+
+const emptyBusinesses: Business[] = [];
+const keyBusiness = (item: Business) => item.id;
+const renderBusiness = ({ item }: ListRenderItemInfo<Business>) => <View style={styles.list}><BusinessCard business={item} /></View>;
 
 export default function DiscoverScreen() {
   const params = useLocalSearchParams<{ category?: string; q?: string; city?: string; open?: string; sort?: string; nearby?: string; map?: string }>();
@@ -57,7 +63,7 @@ function DiscoverContent({ params, mapMode }: { params: { category?: string; q?:
   const categories = useCategories();
   const directory = useBusinessDirectory({ q: query, category, open: openNow, sort });
   const businesses = useMemo(
-    () => directory.data?.pages.flatMap((page) => page.businesses) ?? [],
+    () => directory.data?.pages.flatMap((page) => page.businesses) ?? emptyBusinesses,
     [directory.data],
   );
   const selected = businesses.find((business) => business.id === selectedId);
@@ -85,9 +91,9 @@ function DiscoverContent({ params, mapMode }: { params: { category?: string; q?:
       {locationRequested && !usingLocation ? <View style={styles.location}><LocationAction onGranted={enableNearby} /></View> : null}
       {filterCount(filters) ? <View style={styles.activeFilters}><Text style={styles.activeSummary} numberOfLines={2}>{filterSummary(filters, categories.data?.categories ?? [])}</Text><Pressable accessibilityRole="button" onPress={resetFilters} style={styles.reset}><Text style={styles.resetText}>Temizle</Text></Pressable></View> : null}
       <FlatList
-        data={businesses} keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <View style={styles.list}><BusinessCard business={item} /></View>}
-        initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7}
+        data={businesses} keyExtractor={keyBusiness}
+        renderItem={renderBusiness}
+        initialNumToRender={4} maxToRenderPerBatch={5} windowSize={7}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={directory.isRefetching} onRefresh={() => void directory.refetch()} tintColor={theme.colors.primary} />}
         contentContainerStyle={styles.content}
@@ -97,14 +103,14 @@ function DiscoverContent({ params, mapMode }: { params: { category?: string; q?:
           <Text style={styles.subtitle}>Binlerce işletme arasından sana uygun olanı bul.</Text>
         </View> : null}
         {mapVisible ? <View style={styles.map}>
-          {directory.isPending && !usingLocation ? <View style={styles.mapLoading}><LoadingState label="Harita hazırlanıyor…" /></View> : <BusinessMap items={businesses} position={browse.nearbyPosition} selectedId={selectedId} onSelect={(business) => setSelectedId(business.id)} height={320} />}
+          {directory.isPending && !usingLocation ? <View style={styles.mapLoading}><LoadingState label="Harita hazırlanıyor…" /></View> : <DeferredBusinessMap items={businesses} position={browse.nearbyPosition} selectedId={selectedId} onSelect={(business) => setSelectedId(business.id)} height={320} />}
           {selected ? <BusinessCard business={selected} compact /> : null}
           {directory.hasNextPage ? <Text style={styles.mapNote}>Harita yüklenen işletmeleri gösterir. Diğer sonuçlar için listeyi aşağı kaydır.</Text> : null}
         </View> : null}
 
         <View style={styles.resultHeader}>
           <Text style={styles.resultTitle}>İşletmeler</Text>
-          <Text style={styles.resultCount}>{directory.data?.pages[0]?.total ?? 0} sonuç</Text>
+          {directory.data ? <Text style={styles.resultCount}>{directory.data.pages[0]?.total ?? 0} sonuç</Text> : null}
         </View>
         {directory.isLoading ? <BusinessListSkeleton /> : null}
         {directory.isError ? <ErrorState onRetry={() => void directory.refetch()} /> : null}

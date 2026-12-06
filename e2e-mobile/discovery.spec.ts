@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockApi, signIn } from "./fixtures";
+import { business, mockApi, signIn } from "./fixtures";
 
 test("static home protects typed searches until event handlers are ready", async ({ page }) => {
   const response = await page.request.get("/");
@@ -137,10 +137,44 @@ test("the Discover tab opens the map without a deep link and keeps the list cont
   await list.click();
   await expect(map).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true })).toBeVisible();
+  expect(recommendedLimits).toEqual(["12"]);
   await page.getByRole("tab", { name: "Ana Sayfa", exact: true }).click();
   await page.getByRole("button", { name: "İşletmeleri haritada gör", exact: true }).click();
   await expect(page).toHaveURL(/map=1/);
   await expect(map).toBeInViewport();
+});
+
+test("the first listing loads before home extras and also supplies Discover", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockApi(page);
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/businesses") requests.push(url.searchParams.get("sort") ?? "recommended");
+    if (url.pathname === "/api/home-highlights") requests.push("highlights");
+  });
+  await page.route("**/api/businesses?*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("sort") !== "recommended") return route.fallback();
+    await gate;
+    return route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { businesses: [business], total: 1, hasMore: false } });
+  });
+
+  try {
+    await page.goto("/");
+    await expect.poll(() => requests).toEqual(["recommended"]);
+    await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true })).toHaveCount(0);
+  } finally { release(); }
+
+  await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true }).first()).toBeVisible();
+  await expect.poll(() => requests).toEqual(expect.arrayContaining(["newest", "highlights"]));
+  await page.getByRole("tab", { name: "Keşfet", exact: true }).click();
+  await expect(page.getByTestId("business-map")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Test salonu işletmesini aç", exact: true })).toBeVisible();
+  expect(requests.filter((sort) => sort === "recommended")).toHaveLength(1);
+  expect(requests).not.toContain("rating");
 });
 
 test("map failure keeps the business list available and can recover", async ({ page, context }) => {
