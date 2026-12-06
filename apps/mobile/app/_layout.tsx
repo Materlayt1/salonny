@@ -11,6 +11,7 @@ import { AppProviders } from "@/providers/app-providers";
 export { ErrorBoundary } from "expo-router";
 
 void SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 0, fade: false });
 
 export default function RootLayout() {
   const pathname = usePathname();
@@ -20,8 +21,8 @@ export default function RootLayout() {
   const closeIntro = useCallback(() => setIntroOpen(false), []);
 
   useEffect(() => {
-    void SplashScreen.hideAsync();
-  }, []);
+    if (!showIntro) SplashScreen.hide();
+  }, [showIntro]);
 
   useEffect(() => {
     if (Platform.OS !== "web" || !startedAtHome || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

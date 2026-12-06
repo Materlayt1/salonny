@@ -1,4 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
+import * as SplashScreen from "expo-splash-screen";
 import { ArrowRight } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,9 +10,12 @@ import salonnyMark from "@/assets/images/salonny-mark.png";
 export function LaunchIntro({ onFinish }: { onFinish: () => void }) {
   const insets = useSafeAreaInsets();
   const [time] = useState(() => new Animated.Value(0));
+  const [laidOut, setLaidOut] = useState(Platform.OS === "web");
 
   useEffect(() => {
+    if (!laidOut) return;
     let active = true;
+    let frame = 0;
     const timeline = Animated.timing(time, {
       toValue: launchMotion.duration,
       duration: launchMotion.duration,
@@ -19,10 +23,16 @@ export function LaunchIntro({ onFinish }: { onFinish: () => void }) {
       isInteraction: false,
       useNativeDriver: Platform.OS !== "web",
     });
+    function play() {
+      timeline.start(({ finished }) => { if (active && finished) onFinish(); });
+    }
     function start(reduceMotion: boolean) {
       if (!active) return;
       if (reduceMotion) { onFinish(); return; }
-      timeline.start(({ finished }) => { if (active && finished) onFinish(); });
+      if (Platform.OS === "web") { play(); return; }
+      // Let the laid-out cover replace the system splash before playing its first beat.
+      SplashScreen.hide();
+      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(play); });
     }
     void AccessibilityInfo.isReduceMotionEnabled().then(start, () => start(false));
     const preference = AccessibilityInfo.addEventListener("reduceMotionChanged", (reduced) => {
@@ -30,17 +40,18 @@ export function LaunchIntro({ onFinish }: { onFinish: () => void }) {
     });
     return () => {
       active = false;
+      cancelAnimationFrame(frame);
       timeline.stop();
       preference.remove();
     };
-  }, [onFinish, time]);
+  }, [laidOut, onFinish, time]);
 
   function interpolate(inputRange: number[], outputRange: number[]) {
     return time.interpolate({ inputRange, outputRange, extrapolate: "clamp" });
   }
 
   return (
-    <Animated.View testID="launch-intro" style={[styles.cover, { opacity: interpolate([launchMotion.fadeStart, launchMotion.duration], [1, 0]) }]}>
+    <Animated.View testID="launch-intro" onLayout={() => setLaidOut(true)} style={[styles.cover, { opacity: interpolate([launchMotion.fadeStart, launchMotion.duration], [1, 0]) }]}>
       <LinearGradient colors={launchColors} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
       <View aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
         <View style={[styles.orbit, styles.topOrbit]} />
