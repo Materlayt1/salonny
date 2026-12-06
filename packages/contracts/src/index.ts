@@ -3,6 +3,17 @@ export type { NotificationItem, NotificationKind, NotificationFilters, Notificat
 export { validBookingName, validBookingPhone, bookingErrorRequiresNewSlot } from "./booking-policy";
 export type { CustomerBookingPolicy } from "./booking-policy";
 
+export type GeocodeResult = {
+  id: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+  addressLine: string;
+  district: string;
+  city: string;
+  postalCode: string;
+};
+
 export type Category = {
   id: string;
   name: string;
