@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { router, type Href } from "expo-router";
+import { accountDeletionStatusLabels, isOpenAccountDeletion } from "@salonny/contracts";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Alert } from "@/lib/alert";
 import { AppButton, BrandHeader, EmptyState, LoadingState, Screen } from "@/components/app-ui";
 import { theme } from "@/constants/theme";
-import { getSessionSummary, requestAccountDeletion, type LegalDocumentKey } from "@/lib/api";
+import { getAccountDeletion, getSessionSummary, requestAccountDeletion, type LegalDocumentKey } from "@/lib/api";
 import { LegalReader } from "@/components/legal-reader";
 import { useAuth } from "@/providers/auth-provider";
 import { useNotificationSummary } from "@/hooks/use-notification-summary";
@@ -29,6 +30,16 @@ export default function ProfileScreen() {
     queryFn: ({ signal }) => getSessionSummary(session!.access_token, signal),
     enabled: Boolean(session?.access_token),
   });
+  const userId = user?.id;
+  const deletionStatus = useQuery({
+    queryKey: ["account-deletion", userId],
+    queryFn: ({ signal }) => getAccountDeletion(session!.access_token, signal),
+    enabled: Boolean(session),
+  });
+  useFocusEffect(useCallback(() => {
+    if (userId) void queryClient.invalidateQueries({ queryKey: ["account-deletion", userId] });
+  }, [queryClient, userId]));
+  const deletion = deletionStatus.data?.request;
 
   if (loading) return <Screen><LoadingState label="Profilin hazırlanıyor..." /></Screen>;
   if (!session || !user) {
@@ -69,6 +80,7 @@ export default function ProfileScreen() {
             deletionBusy.current = true; setDeletionPending(true);
             try {
               await requestAccountDeletion(session.access_token);
+              void queryClient.invalidateQueries({ queryKey: ["account-deletion", user.id] });
               for (const queryKey of [["businesses"], ["business-rail"], ["business-directory"], ["home-highlights"], ["favorites"], ["business"]]) void queryClient.invalidateQueries({ queryKey });
               Alert.alert("Talebin alındı", "Sahibi olduğun işletmeler yayından çekildi. Hesabın ve randevu geçmişin henüz silinmedi; talebin incelenecek.");
             } catch (error) {
@@ -118,7 +130,13 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.actions}>
           <AppButton label="Oturumu kapat" variant="ghost" onPress={() => void signOut().catch((error) => Alert.alert("İşlem tamamlanamadı", error.message))} />
-          <AppButton disabled={deletionPending} label={deletionPending ? "Talep gönderiliyor…" : "Hesap silme talebi oluştur"} variant="danger" onPress={requestDeletion} />
+          {deletion ? <View style={styles.deletionCard} accessibilityLiveRegion="polite">
+            <Text style={styles.menuLabel}>Hesap silme talebin</Text>
+            <Text style={styles.menuDetail}>{accountDeletionStatusLabels[deletion.status]}</Text>
+            <Text style={styles.menuDetail} selectable>Talep numaran {deletion.id}</Text>
+          </View> : null}
+          {isOpenAccountDeletion(deletion?.status) ? null :
+            <AppButton disabled={deletionPending} label={deletionPending ? "Talep gönderiliyor…" : "Hesap silme talebi oluştur"} variant="danger" onPress={requestDeletion} />}
         </View>
       </ScrollView>
       <LegalReader document={legalDocument} onClose={() => setLegalDocument(null)} />
@@ -127,6 +145,7 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  deletionCard: { gap: 5, padding: 14, borderRadius: 14, backgroundColor: theme.colors.primarySoft },
   content: { gap: 16, padding: 20, paddingBottom: 34 },
   hero: { alignItems: "center", backgroundColor: theme.colors.primary, borderRadius: 26, flexDirection: "row", gap: 16, padding: 20 },
   avatar: { alignItems: "center", backgroundColor: "#fff", borderRadius: 38, height: 76, justifyContent: "center", width: 76 },

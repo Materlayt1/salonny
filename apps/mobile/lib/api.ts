@@ -1,4 +1,5 @@
 import type {
+  AccountDeletionStatus,
   Business,
   Category,
   CustomerAppointment,
@@ -181,6 +182,8 @@ export async function createBooking(
 
 export type CustomerProfile = { fullName: string; phone: string; city: string; email: string };
 export const getCustomerProfile = (token: string) => requestJson<CustomerProfile>("/api/customer-profile", {}, token);
+export const getAccountDeletion = (token: string, signal?: AbortSignal) =>
+  requestJson<{ request: AccountDeletionStatus | null }>("/api/account-deletion", { signal }, token);
 export const saveCustomerProfile = (profile: Omit<CustomerProfile, "email">, token: string) =>
   requestJson("/api/customer-profile", { method: "PATCH", body: JSON.stringify(profile) }, token);
 export const requestAccountDeletion = async (token: string) => {

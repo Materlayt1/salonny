@@ -67,6 +67,25 @@ test("account deletion explains withdrawal and submits one authenticated request
   expect(requests).toBe(1);
 });
 
+test("an open deletion request shows its receipt in the mobile profile", async ({ page }) => {
+  const writes = await mockApi(page);
+  const id = "44000000-0000-4000-8000-000000000010";
+  await page.route("http://localhost:3001/api/account-deletion", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    return route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "http://localhost:8082" },
+      json: { request: { id, status: "processing", requestedAt: new Date().toISOString() } },
+    });
+  });
+  await signIn(page);
+  await page.goto("/profile");
+  await expect(page.getByText("İşleme alındı", { exact: true })).toBeVisible();
+  await expect(page.getByText(`Talep numaran ${id}`, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hesap silme talebi oluştur", exact: true })).toHaveCount(0);
+  expect(writes.filter((write) => write.path === "/api/customer-profile")).toHaveLength(0);
+});
+
 test("an incomplete deletion acknowledgement never claims the account was withdrawn", async ({ page }) => {
   await mockApi(page);
   await page.route("http://localhost:3001/api/customer-profile", async (route) => {

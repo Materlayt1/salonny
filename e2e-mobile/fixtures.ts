@@ -154,6 +154,7 @@ export async function mockApi(page: Page, options: { loginError?: boolean; offli
       return respond({ rows: [], total: 0, hasMore: false });
     }
     if (path === "/api/customer-profile") return respond({ fullName: "Test Müşteri", phone: "05555555555", city: "İzmir", email: "customer@example.com" });
+    if (path === "/api/account-deletion") return respond({ request: null });
     if (path === "/api/appointments") return respond({ appointments: [{ ...appointment, status: options.completed ? "completed" : cancelled ? "cancelled" : "confirmed", canCancel: !options.completed && !cancelled, canReschedule: !options.completed && !cancelled, ...(reviewed ? { reviewId: "test-review", reviewRating: 5 } : {}) }] });
     if (path === `/api/appointments/${appointmentId}` || path === "/api/availability") return respond({ slots: options.emptyAvailability ? [] : [availabilitySlot] });
     if (path === "/api/favorites") return respond({ businesses: [] });
