@@ -17,7 +17,7 @@ export function validateAuthForm(mode: AuthFormMode, values: { fullName: string;
   else if (mode === "signup" && values.password.length < signupPasswordMinimum) errors.password = "Şifren en az 8 karakter olmalı.";
   if (mode === "signup") {
     if (values.fullName.trim().length < 2) errors.fullName = "Adını ve soyadını gir (en az 2 karakter).";
-    if (!values.accepted) errors.consent = "Devam etmek için kullanım koşullarını ve KVKK metnini onayla.";
+    if (!values.accepted) errors.consent = "Devam etmek için kullanım koşullarını kabul et ve KVKK Aydınlatma Metni’ni oku.";
   }
   return errors;
 }

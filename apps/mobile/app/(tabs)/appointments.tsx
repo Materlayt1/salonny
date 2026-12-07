@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { formatTime } from "@/lib/dates";
 import { AppButton, BrandHeader, EmptyState, ErrorState, LoadingState, Screen } from "@/components/app-ui";
+import { CustomerWaitlist } from "@/components/customer-waitlist";
 import { theme } from "@/constants/theme";
 import { listAppointments } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
@@ -17,6 +18,7 @@ const statusLabels = {
 
 export default function AppointmentsScreen() {
   const { session, loading } = useAuth();
+  const queryClient = useQueryClient();
   const appointments = useQuery({
     queryKey: ["appointments", session?.user.id],
     queryFn: ({ signal }) => listAppointments(session!.access_token, signal),
@@ -43,12 +45,16 @@ export default function AppointmentsScreen() {
       <BrandHeader />
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={appointments.isRefetching} onRefresh={() => void appointments.refetch()} tintColor={theme.colors.primary} />}
+        refreshControl={<RefreshControl refreshing={appointments.isRefetching} onRefresh={() => {
+          void appointments.refetch();
+          void queryClient.invalidateQueries({ queryKey: ["customer-waitlist", session.user.id] });
+        }} tintColor={theme.colors.primary} />}
       >
         <View style={styles.intro}>
           <Text style={styles.title}>Randevularım</Text>
           <Text style={styles.subtitle}>Planlarını tek yerden takip et.</Text>
         </View>
+        <CustomerWaitlist session={session} />
         {appointments.isLoading ? <LoadingState label="Randevular getiriliyor..." /> : null}
         {appointments.isError ? <ErrorState onRetry={() => void appointments.refetch()} /> : null}
         {!appointments.isLoading && !appointments.isError && !appointments.data?.length ? (

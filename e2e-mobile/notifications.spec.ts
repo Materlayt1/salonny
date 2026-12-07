@@ -6,6 +6,39 @@ const notice = (extra: Partial<NotificationItem> = {}): NotificationItem => ({ i
 
 const history = (length = 126) => Array.from({ length }, (_, i) => notice({ id: `10000000-0000-4000-8000-${String(i + 1000).padStart(12, "0")}`, createdAt: "2026-10-01T10:00:00.123456Z", title: `Geçmiş bildirim ${String(i + 1).padStart(3, "0")}`, readAt: i % 2 ? null : "2026-10-02T10:00:00Z" }));
 
+test("a waitlist notification opens the mobile offer and accepts it with the current session", async ({ page }) => {
+  await mockApi(page, { notifications: [notice({ type: "appointment_waitlist_available", title: "Bekleme listende boş yer var", appointmentId: null })] });
+  const entryId = "10000000-0000-4000-8000-000000000991";
+  const expiry = new Date(Date.now() + 600_000).toISOString();
+  let accepted = false;
+  await page.route("http://localhost:3001/api/waitlist", async (route) => {
+    const request = route.request();
+    const headers = {
+      "Access-Control-Allow-Origin": "http://localhost:8082",
+      "Access-Control-Allow-Headers": "authorization,content-type",
+      "Access-Control-Allow-Methods": "GET,PATCH,OPTIONS",
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (request.method() === "PATCH") {
+      expect(request.postDataJSON()).toEqual({ entryId });
+      expect(request.headers().authorization).toMatch(/^Bearer /);
+      accepted = true;
+      return route.fulfill({ headers, json: { accepted } });
+    }
+    return route.fulfill({ headers, json: { entries: [{
+      id: entryId, business_name: business.name, service_name: "Saç kesimi",
+      status: accepted ? "accepted" : "offered", offered_starts_at: expiry, offer_expires_at: expiry,
+    }] } });
+  });
+  await signIn(page);
+  await page.goto("/notifications");
+  await page.getByRole("button", { name: "Bekleme listende boş yer var, okunmadı" }).click();
+  await expect(page).toHaveURL(/\/appointments$/);
+  await page.getByRole("button", { name: "Teklifi kabul et" }).click();
+  await expect(page.getByText("Teklifi kabul ettin. İşletmenin onayı bekleniyor.")).toBeVisible();
+  expect(accepted).toBe(true);
+});
+
 test("history beyond 100 remains reachable without writes or duplicate cards", async ({ page }) => {
   const writes = await mockApi(page, { notifications: history() });
   await signIn(page); await page.goto("/notifications");

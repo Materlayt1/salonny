@@ -145,10 +145,10 @@ export default function AuthScreen() {
             {mode === "login" ? <Pressable disabled={busy} accessibilityRole="button" onPress={() => void sendEmail("reset")}><Text style={styles.linkText}>Şifremi unuttum</Text></Pressable> : null}
             {mode === "signup" ? (
               <View style={{ gap: 7 }}>
-                <View style={styles.legalLinks}><Pressable accessibilityRole="button" onPress={() => setLegalDocument("terms")}><Text style={styles.linkText}>Kullanım koşullarını oku</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setLegalDocument("kvkk")}><Text style={styles.linkText}>KVKK metnini oku</Text></Pressable></View>
+                <View style={styles.legalLinks}><Pressable accessibilityRole="button" onPress={() => setLegalDocument("terms")}><Text style={styles.linkText}>Kullanım koşulları</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setLegalDocument("kvkk")}><Text style={styles.linkText}>KVKK metni</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setLegalDocument("privacy")}><Text style={styles.linkText}>Gizlilik politikası</Text></Pressable></View>
                 <Pressable disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: accepted, disabled: busy }} onPress={() => { setAccepted((value) => !value); clearFieldError("consent"); }} style={styles.checkRow}>
                   <View style={[styles.checkbox, accepted && styles.checkboxChecked]}><Text style={styles.checkmark}>{accepted ? "✓" : ""}</Text></View>
-                  <Text style={styles.checkText}>Kullanım koşulları ve KVKK Aydınlatma Metni’ni kabul ediyorum.</Text>
+                  <Text style={styles.checkText}>Kullanım koşullarını kabul ediyorum. KVKK Aydınlatma Metni’ni okudum.</Text>
                 </Pressable>
                 {fieldErrors.consent ? <Text accessibilityRole="alert" style={styles.fieldError}>{fieldErrors.consent}</Text> : null}
               </View>

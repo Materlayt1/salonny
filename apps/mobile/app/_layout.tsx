@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import "react-native-reanimated";
 import { LaunchIntro } from "@/components/launch-intro";
+import { MobilePushLifecycle } from "@/components/mobile-push-settings";
 import { theme } from "@/constants/theme";
 import { AppProviders } from "@/providers/app-providers";
 
@@ -61,6 +62,7 @@ export default function RootLayout() {
             <Stack.Screen name="notifications" options={{ title: "Bildirimler" }} />
             <Stack.Screen name="auth" options={{ presentation: "modal", title: "Salonny hesabı" }} />
           </Stack>
+          <MobilePushLifecycle />
         </View>
         {showIntro && <LaunchIntro onFinish={closeIntro} />}
       </View>

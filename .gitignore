@@ -12,3 +12,8 @@ test-results
 tsconfig.tsbuildinfo
 /public/mobile/
 /artifacts/
+/apps/mobile/google-services.json
+/apps/mobile/credentials.json
+/apps/mobile/*service-account*.json
+/apps/mobile/*.jks
+/apps/mobile/*.keystore

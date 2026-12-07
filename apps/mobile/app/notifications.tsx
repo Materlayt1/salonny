@@ -5,6 +5,7 @@ import { defaultNotificationFilters, notificationDestination, notificationFilter
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Bell, CalendarDays, ChevronRight, Gift, Star } from "lucide-react-native";
 import { AppButton, Chip, EmptyState, ErrorState, LoadingState, Screen } from "@/components/app-ui";
+import { MobilePushSettings } from "@/components/mobile-push-settings";
 import { theme } from "@/constants/theme";
 import { listNotifications, markNotificationsRead } from "@/lib/api";
 import { formatDate, formatTime } from "@/lib/dates";
@@ -37,6 +38,7 @@ export default function NotificationsScreen() {
   const openNotification = (item: NotificationItem) => {
     if (!item.readAt) mark.mutate({ ids: [item.id] });
     void client.invalidateQueries({ queryKey: ["appointments"] });
+    void client.invalidateQueries({ queryKey: ["customer-waitlist"] });
     void client.invalidateQueries({ queryKey: ["business-panel"] });
     void client.invalidateQueries({ queryKey: ["business-reviews"] });
     // Navigation never waits for the receipt or its failure.
@@ -52,6 +54,7 @@ export default function NotificationsScreen() {
     refreshControl={<RefreshControl refreshing={notifications.isRefetching && !notifications.isFetchingNextPage} onRefresh={() => void refresh()} tintColor={theme.colors.primary} />}
     ListHeaderComponent={<View style={styles.header}>
       <Text style={styles.title}>Bildirimlerin</Text><Text style={styles.body}>Randevuların ve işletmenden gelen güncellemeler.</Text>
+      <MobilePushSettings key={session.user.id} />
       <View style={styles.filters}>{notificationFilters.map((filter) => <Chip key={filter.value} label={filter.label} selected={filter.value === filters.kind} onPress={() => setFilters((value) => ({ ...value, kind: filter.value }))} />)}</View>
       <Chip label="Yalnız okunmamış" selected={filters.unread} onPress={() => setFilters((value) => ({ ...value, unread: !value.unread }))} />
       {first && first.unreadCount > 0 ? <AppButton label="Tümünü okundu işaretle" variant="ghost" busy={mark.isPending} disabled={notifications.isFetching} onPress={() => mark.mutate({ before: first.before })} /> : null}

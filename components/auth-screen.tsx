@@ -63,7 +63,7 @@ function AuthForm({ mode, role, next, initialError, hydrated }: { mode: AuthMode
       return;
     }
     if (mode === "signup" && (form.get("terms_consent") !== "on" || form.get("kvkk_consent") !== "on")) {
-      setErrorMessage("Devam etmek için kullanım şartları ve KVKK metnini kabul etmelisin.");
+      setErrorMessage("Devam etmek için kullanım şartlarını kabul et ve KVKK Aydınlatma Metni’ni oku.");
       setPending(false);
       return;
     }
@@ -290,7 +290,7 @@ export function AuthScreen({ initialMode, initialRole = "customer", next, initia
             </button>
           </p>
           <p className="mt-5 text-center text-[10px] leading-5 text-[#6F6F78]">
-            Devam ederek <Link href="/terms" className="underline">Kullanım Şartları</Link> ve <Link href="/kvkk" className="underline">KVKK Aydınlatma Metni</Link>&apos;ni kabul edersin.
+            <Link href="/terms" className="underline">Kullanım Şartları</Link> · <Link href="/kvkk" className="underline">KVKK Aydınlatma Metni</Link> · <Link href="/privacy" className="underline">Gizlilik Politikası</Link>
           </p>
         </div>
       </section>

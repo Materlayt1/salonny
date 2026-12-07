@@ -12,6 +12,7 @@ import {
 } from "react";
 import { initializeSupabase } from "@/lib/supabase";
 import { config } from "@/lib/config";
+import { revokeMobilePushOnSignOut } from "@/lib/mobile-push";
 
 type AuthContextValue = {
   configured: boolean;
@@ -98,6 +99,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signOut = useCallback(async () => {
     const client = await initializeSupabase();
+    const { data } = await client.auth.getSession();
+    if (data.session) await revokeMobilePushOnSignOut(data.session).catch(() => {});
     const { error } = await client.auth.signOut();
     if (error) throw new Error("Oturum kapatılamadı.");
     setSession(null);

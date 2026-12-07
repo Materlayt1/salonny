@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
-import { BRAND } from "@/config/brand";
+import { BRAND, PRIVACY_CONTACT } from "@/config/brand";
 
 export default function AccountDeletionInfoPage() {
   return (
-    <LegalPage title={`${BRAND.name} hesabını silme`} updated="3 Aralık 2026">
+    <LegalPage title={`${BRAND.name} hesabını silme`} updated="7 Aralık 2026">
       <section>
         <h2>Hesap silme talebi gönder</h2>
         <p>
@@ -17,11 +17,15 @@ export default function AccountDeletionInfoPage() {
         </Link>
       </section>
       <section>
-        <h2>Talep gönderince ne olur?</h2>
+        <h2>Hangi veriler işleme alınır?</h2>
         <p>
-          Talep incelemeye alınır. Sahibi olduğun işletmeler yayından çekilir.
-          Mevcut randevular otomatik olarak iptal edilmez.
+          İnceleme hesabını ve hesaba bağlı profil, iletişim ve uygulama kayıtlarını kapsar.
+          İşletme sahibiysen işletmen yayından çekilir. Mevcut randevular kendiliğinden iptal edilmez.
+          Yasal saklama veya uyuşmazlık için gerekli kayıtlar ilgili amaç ve süreyle sınırlı tutulabilir.
         </p>
+        {PRIVACY_CONTACT.email ? <p className="mt-3">Hesabına erişemiyorsan
+          {" "}<a className="font-medium text-[#5B3BE7] underline" href={`mailto:${PRIVACY_CONTACT.email}`}>{PRIVACY_CONTACT.email}</a>
+          {" "}adresinden silme talebin için yardım alabilirsin.</p> : null}
         <Link href="/privacy" className="mt-3 inline-block font-medium text-[#5B3BE7] underline">
           Gizlilik politikasını oku
         </Link>

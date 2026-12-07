@@ -41,6 +41,11 @@ export default function ProfileScreen() {
           detail="Randevularını, favorilerini ve profilini tek yerden yönet."
           action={<AppButton label="Giriş yap veya kayıt ol" onPress={() => router.push("/auth")} />}
         />
+        <View style={styles.content}>
+          {menu.map((item) => <AppButton key={item.path} variant="ghost" label={item.label}
+            onPress={() => setLegalDocument(item.path.slice(1) as LegalDocumentKey)} />)}
+        </View>
+        <LegalReader document={legalDocument} onClose={() => setLegalDocument(null)} />
       </Screen>
     );
   }

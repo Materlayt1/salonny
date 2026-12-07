@@ -62,7 +62,10 @@ export function notificationSlug(value: unknown): string | null {
   return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 160 ? value : null;
 }
 
-const businessAppointmentTypes = new Set(["new_appointment", "appointment_cancelled_by_customer", "appointment_rescheduled_by_customer"]);
+const businessAppointmentTypes = new Set([
+  "new_appointment", "appointment_cancelled_by_customer", "appointment_rescheduled_by_customer",
+  "appointment_business_status", "appointment_business_reminder",
+]);
 
 /** Construct only known internal routes. Notification JSON/URLs are never trusted as links. */
 export function notificationDestination(item: NotificationItem, platform: "mobile" | "web"): { href: string; label: string } {
@@ -77,6 +80,9 @@ export function notificationDestination(item: NotificationItem, platform: "mobil
   // A business review is not an invitation for the recipient to review an
   // appointment. Check this before the broader customer appointment family.
   if (type === "new_review") return { href: panelRoute("reviews"), label: "Değerlendirmelere git" };
+  if (type === "appointment_waitlist_accepted") return { href: panelRoute("operations"), label: "İşletme bekleme listesine git" };
+  if (type === "appointment_waitlist_available") return { href: "/appointments", label: "Bekleme listeme git" };
+  if (type === "business_publication_changed") return { href: panelRoute("settings"), label: "İşletme ayarlarına git" };
   if (businessAppointmentTypes.has(type)) {
     return { href: panelRoute("appointments"), label: "İşletme randevularına git" };
   }
